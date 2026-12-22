@@ -96,7 +96,7 @@ chess-human/
 |---|---|
 | Random legal move top-1 | 7.46% (373/5000) |
 | Stockfish top-1 (human match) | 35.55% (711/2000, depth 4) |
-| Our model top-1 / top-3 | |
+| Our model top-1 / top-3 | 36.85% / 62.45% (737/2000, 1249/2000) |
 
 ## Decisions log
 (Append a line whenever a design decision is made, with the reason.)
@@ -111,3 +111,5 @@ chess-human/
 - Stage 3: Partitioned games into 90/5/5 train/val/test splits via salted SHA-256 hash of unique Lichess game IDs, ensuring deterministic game-level separation with zero position leakage.
 - Stage 4: Evaluated random baseline across legal moves and Stockfish at low search depth (depth 4) to benchmark human agreement rates against random chance and an engine.
 - Stage 5: Implemented ResNet policy net with 6 residual blocks, 64 channels, constant rating plane injection, and streaming batch iterator over individual 50k shards.
+- Stage 6: Implemented inference pipeline with legal move masking and softmax renormalization, mirroring Black positions so prediction is color-invariant.
+- Stage 7: Built a FastAPI backend with model singleton and a Chessigma-inspired dark web interface with live probability bars, rating slider, and interactive chessboard.

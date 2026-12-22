@@ -59,8 +59,14 @@ def mirror_move(move: chess.Move) -> chess.Move:
 
 
 def normalize_rating(rating: float | int) -> float:
-    """Normalize player Elo: (rating - 1500) / 400."""
-    return (float(rating) - 1500.0) / 400.0
+    """Normalize player Elo: (rating - 1500) / 400.
+
+    If rating is already normalized (e.g. within [-10, 10]), returns as-is.
+    """
+    r = float(rating)
+    if -10.0 <= r <= 10.0:
+        return r
+    return (r - 1500.0) / 400.0
 
 
 def denormalize_rating(norm_rating: float) -> float:

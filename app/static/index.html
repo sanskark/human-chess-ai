@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chessigma AI — Human Chess Move Predictor</title>
+
+  <!-- Typography: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Chessboard.js CSS -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css">
+
+  <!-- Design System Styles -->
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+  <!-- Top Navigation Bar -->
+  <header class="app-header">
+    <div class="brand-wrapper">
+      <div class="brand-icon-box">♞</div>
+      <div class="brand-name">Chessigma AI</div>
+      <div class="brand-model-tag">ResNet Policy</div>
+    </div>
+    <div class="header-status-box" id="status-box">
+      <div class="status-dot"></div>
+      <span id="telemetry-label">Connecting to Neural Engine...</span>
+    </div>
+  </header>
+
+  <!-- Workspace Layout -->
+  <main class="app-workspace">
+
+    <!-- Left Column: Tactical Board Console -->
+    <section class="board-console">
+      <div class="board-card">
+        <div class="board-meta-bar">
+          <div class="turn-badge turn-white" id="turn-badge">
+            <div class="turn-color-indicator"></div>
+            <span id="turn-label">White to Move</span>
+          </div>
+          <div class="board-state-alert" id="board-alert"></div>
+        </div>
+
+        <!-- Chessboard Mount -->
+        <div id="board-wrapper">
+          <div id="board"></div>
+        </div>
+
+        <!-- Controls Toolbar -->
+        <div class="toolbar-grid">
+          <button class="tool-btn" id="btn-flip" title="Flip Board Orientation">
+            🔄 Flip
+          </button>
+          <button class="tool-btn" id="btn-undo" title="Revert Last Move">
+            ⬅ Undo
+          </button>
+          <button class="tool-btn" id="btn-reset" title="Reset Board to Starting Position">
+            ⏪ Reset
+          </button>
+          <button class="tool-btn tool-btn-primary" id="btn-play-top" title="Play Highest Probability Human Move">
+            ⚡ Play #1
+          </button>
+        </div>
+
+        <!-- FEN Utility Console -->
+        <div class="fen-console-row">
+          <input type="text" id="fen-input" class="fen-input-field" placeholder="Paste FEN position..." spellcheck="false">
+          <button class="tool-btn btn-compact" id="btn-load-fen">Load FEN</button>
+          <button class="tool-btn btn-compact" id="btn-copy-fen" title="Copy Current FEN">📋 Copy</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Human Intelligence Hub -->
+    <section class="analysis-column">
+
+      <!-- Rating Persona Tuner -->
+      <div class="hud-panel">
+        <div class="hud-header">
+          <span class="hud-title">Target Rating Profile</span>
+          <span class="persona-tag" id="persona-tag">Intermediate Club (1500)</span>
+        </div>
+        <div class="rating-readout-row">
+          <span style="font-size: 0.85rem; color: var(--text-dim);">Player Elo:</span>
+          <span class="elo-huge-number" id="elo-display">1500</span>
+        </div>
+        <div class="slider-track-wrap">
+          <input type="range" min="1100" max="2000" step="25" value="1500" class="elo-slider" id="elo-slider">
+          <div class="slider-scale-labels">
+            <span>1100 (Novice)</span>
+            <span>1500 (Club Standard)</span>
+            <span>2000 (Expert)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Human Move Prediction Stream -->
+      <div class="hud-panel">
+        <div class="hud-header">
+          <span class="hud-title">Predicted Human Moves</span>
+          <span class="hud-subtext" id="inference-latency">Live Model Stream</span>
+        </div>
+        <div class="predictions-stack" id="predictions-stack">
+          <!-- Dynamically populated predictions -->
+          <div style="text-align: center; color: var(--text-muted); padding: 2rem;">
+            Computing legal move probabilities...
+          </div>
+        </div>
+      </div>
+
+      <!-- Game Notation Log -->
+      <div class="hud-panel">
+        <div class="hud-header">
+          <span class="hud-title">Game Notation</span>
+          <button class="tool-btn btn-compact" id="btn-clear-history">Clear History</button>
+        </div>
+        <div class="history-terminal" id="history-terminal">
+          <span style="color: var(--text-muted);">Moves will appear here as played...</span>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- External Libraries (CDN) -->
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.12.0/chess.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
+
+  <!-- Application Controller -->
+  <script src="/static/app.js"></script>
+</body>
+</html>

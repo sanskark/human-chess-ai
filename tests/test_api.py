@@ -1,0 +1,91 @@
+"""Unit tests for Stage 7: FastAPI endpoints and Interface."""
+
+from pathlib import Path
+import pytest
+from fastapi import HTTPException
+
+from app.main import PredictRequest, app, health_check, predict_endpoint
+
+# Check if TestClient / httpx is available
+try:
+    from fastapi.testclient import TestClient
+    HAS_TESTCLIENT = True
+except (ImportError, RuntimeError):
+    HAS_TESTCLIENT = False
+
+
+class TestDirectEndpoints:
+    """Direct functional tests that run with or without httpx."""
+
+    @pytest.fixture(autouse=True)
+    def setup_predictor(self):
+        # Ensure predictor singleton is initialized for test
+        import app.main as app_module
+        if app_module.predictor is None:
+            ckpt_path = Path("checkpoints/best_model.pt")
+            if ckpt_path.is_file():
+                from src.predict import ChessPredictor
+                app_module.predictor = ChessPredictor(model_path=str(ckpt_path), device_str="cpu")
+
+    def test_health_check_direct(self):
+        res = health_check()
+        assert "status" in res
+        assert "device" in res
+        assert "model_loaded" in res
+
+    def test_predict_endpoint_starting_position_direct(self):
+        req = PredictRequest(
+            fen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            rating=1500,
+            top_k=5,
+        )
+        res = predict_endpoint(req)
+        assert res.turn == "white"
+        assert res.is_game_over is False
+        assert len(res.moves) == 5
+        assert res.moves[0].rank == 1
+        assert res.moves[0].uci != ""
+        assert res.moves[0].san != ""
+        assert 0.0 < res.moves[0].probability <= 1.0
+
+    def test_predict_endpoint_black_to_move_direct(self):
+        req = PredictRequest(
+            fen="rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+            rating=1550,
+            top_k=3,
+        )
+        res = predict_endpoint(req)
+        assert res.turn == "black"
+        assert len(res.moves) == 3
+
+    def test_predict_invalid_fen_direct(self):
+        req = PredictRequest(fen="invalid_fen_12345", rating=1500, top_k=5)
+        with pytest.raises(HTTPException) as exc_info:
+            predict_endpoint(req)
+        assert exc_info.value.status_code == 400
+
+
+@pytest.mark.skipif(not HAS_TESTCLIENT, reason="httpx not installed for TestClient")
+class TestHTTPClientEndpoints:
+    @pytest.fixture(scope="class")
+    def client(self):
+        with TestClient(app) as test_client:
+            yield test_client
+
+    def test_http_health(self, client):
+        response = client.get("/api/health")
+        assert response.status_code == 200
+
+    def test_http_predict(self, client):
+        payload = {
+            "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            "rating": 1500,
+            "top_k": 5,
+        }
+        response = client.post("/api/predict", json=payload)
+        assert response.status_code == 200
+
+    def test_http_serve_index(self, client):
+        response = client.get("/")
+        assert response.status_code == 200
+        assert "Chessigma AI" in response.text
