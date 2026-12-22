@@ -61,14 +61,24 @@
           <button class="mode-tab" data-game-mode="play-black" id="tab-play-black" title="Play as Black vs Human-1500 AI">
             ♚ Play Black
           </button>
+          <button class="mode-tab" id="btn-open-traps" title="Explore classic human traps and blunder heatmaps">
+            🪤 Opening Traps
+          </button>
         </div>
 
-        <!-- Chessboard Mount with SVG Arrows Overlay -->
-        <div id="board-wrapper">
-          <div id="board"></div>
-          <svg id="board-arrows-svg" viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg">
-            <!-- Professional SVG chess arrows rendered dynamically -->
-          </svg>
+        <!-- Chessboard Row with Vertical Eval Bar & SVG Arrows Overlay -->
+        <div class="board-container-row">
+          <div class="eval-bar-wrapper" id="eval-bar-wrapper" title="Stockfish Centipawn Evaluation">
+            <div class="eval-bar-fill" id="eval-bar-fill"></div>
+            <span class="eval-bar-text" id="eval-bar-text">+0.0</span>
+          </div>
+
+          <div id="board-wrapper">
+            <div id="board"></div>
+            <svg id="board-arrows-svg" viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg">
+              <!-- Professional SVG chess arrows rendered dynamically -->
+            </svg>
+          </div>
         </div>
 
         <!-- Controls Toolbar -->
@@ -127,13 +137,16 @@
           <span class="hud-subtext" id="inference-latency">Live Model Stream</span>
         </div>
 
-        <!-- Mode Toggle: Human Likelihood vs Practical Expected Value -->
+        <!-- Mode Toggle: Human Likelihood vs Practical Expected Value vs Head-to-Head -->
         <div class="hud-mode-toggle">
           <button class="mode-pill active" id="btn-mode-human">
-            🧠 Human Likelihood
+            🧠 Human
           </button>
           <button class="mode-pill" id="btn-mode-practical">
-            ⚔️ Practical Ranker (Stockfish)
+            ⚔️ Practical Ranker
+          </button>
+          <button class="mode-pill" id="btn-mode-compare">
+            ⚡ Head-to-Head
           </button>
         </div>
 
@@ -183,6 +196,22 @@
       <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
         <button class="tool-btn btn-compact" id="btn-load-sample-pgn">Load Sample</button>
         <button class="tool-btn tool-btn-primary btn-compact" id="btn-run-review">Start Review</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Opening Traps & Human Blunder Modal Overlay -->
+  <div id="traps-modal" class="game-over-modal hidden">
+    <div class="modal-card" style="max-width: 540px; text-align: left; max-height: 80vh; display: flex; flex-direction: column;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-shrink: 0;">
+        <h3 class="modal-title" style="margin: 0; font-size: 1.2rem;">🪤 Opening Traps & Blunder Heatmap</h3>
+        <button id="btn-close-traps" style="background: transparent; border: none; color: var(--text-muted); font-size: 1.25rem; cursor: pointer;">✕</button>
+      </div>
+      <p style="font-size: 0.8rem; color: var(--text-dim); margin-bottom: 0.85rem; flex-shrink: 0;">
+        Explore classic opening positions where 1400–1600 players frequently fall into psychological traps. Click any trap to test on the board!
+      </p>
+      <div id="traps-list" style="overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 0.6rem; padding-right: 0.25rem;">
+        <div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Loading opening traps...</div>
       </div>
     </div>
   </div>

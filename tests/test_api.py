@@ -4,7 +4,17 @@ from pathlib import Path
 import pytest
 from fastapi import HTTPException
 
-from app.main import PredictRequest, ReviewRequest, app, health_check, predict_endpoint, review_endpoint
+from app.main import (
+    PredictRequest,
+    ReviewRequest,
+    CompareRequest,
+    app,
+    health_check,
+    predict_endpoint,
+    review_endpoint,
+    compare_endpoint,
+    opening_traps_endpoint,
+)
 
 # Check if TestClient / httpx is available
 try:
@@ -80,6 +90,26 @@ class TestDirectEndpoints:
         assert "moves" in res
         assert res["summary"]["total_moves"] == 4
 
+    def test_compare_endpoint_direct(self):
+        req = CompareRequest(
+            fen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            rating=1500,
+            depth=2,
+        )
+        res = compare_endpoint(req)
+        assert "human_top" in res
+        assert "engine_eval" in res
+        assert "win_pct_white" in res
+        assert "status" in res
+
+    def test_openings_traps_direct(self):
+        res = opening_traps_endpoint(rating=1500)
+        assert isinstance(res, list)
+        assert len(res) >= 5
+        assert "blunder_move" in res[0]
+        assert "danger_level" in res[0]
+
+
 
 @pytest.mark.skipif(not HAS_TESTCLIENT, reason="httpx not installed for TestClient")
 class TestHTTPClientEndpoints:
@@ -105,3 +135,25 @@ class TestHTTPClientEndpoints:
         response = client.get("/")
         assert response.status_code == 200
         assert "HumanChess AI" in response.text
+
+    def test_http_compare_endpoint(self, client):
+        payload = {
+            "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+            "rating": 1500,
+            "depth": 2,
+        }
+        response = client.post("/api/compare", json=payload)
+        assert response.status_code == 200
+        data = response.json()
+        assert "human_top" in data
+        assert "engine_eval" in data
+        assert "win_pct_white" in data
+
+    def test_http_openings_traps(self, client):
+        response = client.get("/api/openings/traps?rating=1500")
+        assert response.status_code == 200
+        traps = response.json()
+        assert isinstance(traps, list)
+        assert len(traps) >= 5
+        assert "blunder_move" in traps[0]
+

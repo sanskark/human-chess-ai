@@ -428,10 +428,121 @@ function renderNotationTerminal() {
 // 6. Fetch Predictions & Renderings
 // ==========================================
 function fetchPredictions() {
-  if (currentMode === 'practical') {
+  updateLiveEval();
+  if (currentMode === 'compare') {
+    fetchHeadToHeadComparison();
+  } else if (currentMode === 'practical') {
     fetchPracticalRankings();
   } else {
     fetchHumanMovePredictions();
+  }
+}
+
+async function updateLiveEval() {
+  try {
+    const res = await fetch('/api/compare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fen: game.fen(),
+        rating: currentRating,
+        depth: 6,
+      }),
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    const winPct = Math.max(5, Math.min(95, data.win_pct_white));
+    $('#eval-bar-fill').css('height', `${winPct}%`);
+    $('#eval-bar-text').text(data.engine_eval);
+  } catch (e) {
+    // Non-blocking background eval update
+  }
+}
+
+async function fetchHeadToHeadComparison() {
+  if (game.game_over()) {
+    $('#predictions-stack').html(
+      '<div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Game Over</div>'
+    );
+    clearArrows();
+    return;
+  }
+
+  $('#predictions-stack').html(
+    '<div style="text-align: center; color: var(--accent-cyan); padding: 1.5rem;">Stockfish vs Human Head-to-Head...</div>'
+  );
+
+  const startTime = performance.now();
+  try {
+    const res = await fetch('/api/compare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fen: game.fen(),
+        rating: currentRating,
+        depth: 6,
+      }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const duration = Math.round(performance.now() - startTime);
+    $('#inference-latency').text(`${duration}ms dual analysis`);
+
+    const winPct = Math.max(5, Math.min(95, data.win_pct_white));
+    $('#eval-bar-fill').css('height', `${winPct}%`);
+    $('#eval-bar-text').text(data.engine_eval);
+
+    renderHeadToHeadCard(data);
+  } catch (err) {
+    console.error('Compare error:', err);
+    $('#predictions-stack').html(
+      '<div style="text-align: center; color: var(--accent-amber); padding: 1.5rem;">Evaluation failed</div>'
+    );
+  }
+}
+
+function renderHeadToHeadCard(data) {
+  const human = data.human_top || { san: '—', pct: '0%' };
+  const engine = data.engine_top || { san: '—' };
+  const isAgree = data.agreement;
+
+  const badgeHtml = isAgree
+    ? '<div class="compare-badge-agreement">🟢 Consensus: Human & Stockfish Agree</div>'
+    : '<div class="compare-badge-divergence">⚡ Human Tactical Divergence Detected</div>';
+
+  const html = `
+    <div class="compare-container">
+      ${badgeHtml}
+      <div class="compare-card-grid">
+        <div class="compare-col">
+          <div style="font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase;">🧠 Human Choice</div>
+          <div style="font-size: 1.25rem; font-weight: 800; color: #ffffff;">${human.san}</div>
+          <div style="font-size: 0.75rem; color: var(--accent-cyan); font-family: var(--font-mono);">${human.pct || (human.probability ? (human.probability * 100).toFixed(1) + '%' : '')} probability</div>
+        </div>
+        <div class="compare-col">
+          <div style="font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase;">💻 Stockfish Choice</div>
+          <div style="font-size: 1.25rem; font-weight: 800; color: #ffffff;">${engine.san}</div>
+          <div style="font-size: 0.75rem; color: var(--accent-emerald); font-family: var(--font-mono);">${data.engine_eval} evaluation</div>
+        </div>
+      </div>
+      <div class="win-chance-meter-wrap">
+        <div style="display: flex; justify-content: space-between; font-size: 0.75rem;">
+          <span style="color: var(--text-dim);">White Win Chance:</span>
+          <span style="font-family: var(--font-mono); font-weight: 700; color: #ffffff;">${data.win_pct_white}%</span>
+        </div>
+        <div style="width: 100%; height: 6px; background: #1e293b; border-radius: 999px; overflow: hidden; margin-top: 0.2rem;">
+          <div style="width: ${data.win_pct_white}%; height: 100%; background: var(--accent-cyan); border-radius: 999px;"></div>
+        </div>
+      </div>
+    </div>
+  `;
+  $('#predictions-stack').html(html);
+
+  clearArrows();
+  if (data.human_top && data.human_top.uci) {
+    const from = data.human_top.uci.substring(0, 2);
+    const to = data.human_top.uci.substring(2, 4);
+    drawStudioArrow(from, to, '#38bdf8');
   }
 }
 
@@ -727,6 +838,22 @@ function bindEventHandlers() {
     fetchPredictions();
   });
 
+  $('#btn-mode-compare').on('click', function () {
+    currentMode = 'compare';
+    $('.mode-pill').removeClass('active');
+    $(this).addClass('active');
+    fetchPredictions();
+  });
+
+  // Opening Traps Modal Handlers
+  $('#btn-open-traps').on('click', () => {
+    loadOpeningTraps();
+  });
+
+  $('#btn-close-traps').on('click', () => {
+    $('#traps-modal').addClass('hidden');
+  });
+
   // Sparring Mode Bar Tabs
   $('.mode-tab').on('click', function () {
     const selectedMode = $(this).data('game-mode');
@@ -1009,4 +1136,63 @@ function exitReviewMode() {
 $(document).ready(function () {
   bindReviewHandlers();
 });
+
+// ==========================================
+// 9. Option A: Opening Traps & Heatmap
+// ==========================================
+async function loadOpeningTraps() {
+  $('#traps-modal').removeClass('hidden');
+  $('#traps-list').html(
+    `<div style="text-align: center; color: var(--accent-cyan); padding: 1.5rem;">Analyzing opening traps for Elo ${currentRating}...</div>`
+  );
+
+  try {
+    const res = await fetch(`/api/openings/traps?rating=${currentRating}`);
+    if (!res.ok) throw new Error('Failed to load traps');
+    const traps = await res.json();
+    renderOpeningTrapsList(traps);
+  } catch (err) {
+    $('#traps-list').html(
+      '<div style="text-align: center; color: var(--accent-amber); padding: 1.5rem;">Could not load opening traps.</div>'
+    );
+  }
+}
+
+function renderOpeningTrapsList(traps) {
+  let html = '';
+  traps.forEach((t) => {
+    const dangerClass = t.danger_level === 'CRITICAL' ? 'danger-pill-critical' : 'danger-pill-high';
+    const blunderProb = (t.blunder_move.prob * 100).toFixed(1);
+
+    html += `
+      <div class="trap-card" data-fen="${t.fen}">
+        <div class="trap-card-header">
+          <div style="display: flex; align-items: center; gap: 0.45rem;">
+            <span class="trap-title">${t.name}</span>
+            <span class="trap-eco">${t.eco}</span>
+          </div>
+          <span class="${dangerClass}">${t.danger_level} RISK</span>
+        </div>
+        <div style="font-size: 0.78rem; color: var(--text-dim);">${t.opening_name} — ${t.description}</div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.2rem;">
+          <div style="font-size: 0.75rem; color: var(--accent-rose);">
+            Blunder: <b>${t.blunder_move.san}</b> (${blunderProb}% of humans play this)
+          </div>
+          <span style="font-size: 0.72rem; color: var(--accent-cyan);">Click to Load ➔</span>
+        </div>
+      </div>
+    `;
+  });
+  $('#traps-list').html(html);
+
+  $('.trap-card').on('click', function () {
+    const fen = $(this).data('fen');
+    game.load(fen);
+    board.position(fen);
+    $('#traps-modal').addClass('hidden');
+    syncInterface();
+    fetchPredictions();
+  });
+}
+
 

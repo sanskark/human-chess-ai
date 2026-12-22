@@ -17,11 +17,15 @@ It combines this neural policy network with **Stockfish** to create a **"Best Pr
 - **🧠 Maia-Style ResNet Policy Net:** Predicts human move distributions directly from board positions and target player Elo ratings.
 - **⚔️ Best Practical Move Ranker:** Combines human move probabilities with Stockfish evaluations to compute expected psychological outcome:
   $$\mathbb{E}[\text{Eval}(m)] = \sum_{j} P_{\text{human}}(\text{reply}_j) \times \text{StockfishEval}(S, \text{reply}_j)$$
+- **🪤 Opening Traps & Human Blunder Heatmap:** Detects classic psychological traps (Blackburne Shilling, Legal's Trap, Stafford Gambit, Elephant Trap) and quantifies how often humans fall into them ($P_{\text{blunder}} > 40\%$).
+- **📊 Live Stockfish Eval Bar & Head-to-Head Comparison:** Dynamic centipawn eval bar and side-by-side comparison pitting Human intuition against Stockfish calculation.
+- **⚡ INT8 Dynamic Quantization:** Reduces checkpoint size to ~8.6 MB (75% reduction) with sub-millisecond CPU execution.
 - **♟️ Interactive Sparring Mode:** Play live games against the AI as White or Black with organic probability sampling and realistic human-like inaccuracies.
 - **📋 Psychological Game Reviewer:** Ingests PGN games and classifies moves into **Natural Choices** ($P > 25\%$), **Atypical Moves** ($P < 3\%$), and **Blunders** ($\Delta\text{cp} < -300$).
 - **🎨 Chessigma-Inspired Web Dashboard:** High-craft, zero-scroll dark dashboard featuring live probability fill bars, rating tuner slider, dynamic SVG move arrows, and zero-dependency Web Audio API sound effects.
 - **⚡ Sub-Millisecond ONNX Export:** Exported `.onnx` binary for instant $<1\text{ms}$ inference.
 - **🤖 Live Lichess Bot Connector:** Connects directly to the official Lichess Bot API (`stream/event`) to play live games against real humans worldwide.
+- **🚀 1-Click Hugging Face Spaces Deployment:** Gradio web app (`app_hf.py`) ready for immediate public hosting.
 
 ---
 
@@ -195,6 +199,8 @@ human-chess-ai/
 │       ├── index.html       # Chessigma-inspired dark dashboard
 │       ├── style.css        # Responsive zero-scroll stylesheet
 │       └── app.js           # Interactive chessboard.js, SVG arrows & Web Audio API
+├── app_hf.py                # Option E: Hugging Face Spaces 1-click Gradio interface
+├── requirements_hf.txt      # Lightweight requirements for free-tier cloud
 ├── src/
 │   ├── filter_games.py      # Stage 1: Streamed Lichess PGN .zst filtering
 │   ├── encoding.py          # Stage 2: 18-plane board tensor & 4168-move encoding
@@ -209,7 +215,9 @@ human-chess-ai/
 │   ├── review.py            # Option 2: Full game reviewer & blunder analyzer
 │   ├── benchmark_personas.py# Option 3: Multi-rating persona benchmarking
 │   ├── export_onnx.py       # Option 4: Sub-millisecond ONNX export
-│   └── lichess_bot.py       # Option 4: Official Live Lichess Bot connector
+│   ├── lichess_bot.py       # Option 4: Official Live Lichess Bot connector
+│   ├── quantize.py          # Option D: INT8 dynamic model quantization
+│   └── openings.py          # Option A: Opening traps & human blunder heatmap
 └── tests/
     ├── test_filter_games.py
     ├── test_encoding.py
@@ -223,5 +231,7 @@ human-chess-ai/
     ├── test_review.py
     ├── test_personas.py
     ├── test_onnx.py
-    └── test_lichess_bot.py
+    ├── test_lichess_bot.py
+    ├── test_quantize.py
+    └── test_openings.py
 ```

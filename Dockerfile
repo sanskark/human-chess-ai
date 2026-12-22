@@ -20,8 +20,11 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy application and source files
 COPY app/ app/
 COPY src/ src/
-COPY checkpoints/ checkpoints/
 COPY PROJECT.md .
+
+# Ensure checkpoints directory exists and copy model weights
+RUN mkdir -p checkpoints
+COPY checkpoints/ checkpoints/
 
 # Expose FastAPI port
 EXPOSE 8000

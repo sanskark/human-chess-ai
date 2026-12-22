@@ -47,12 +47,14 @@ coverage.xml
 # Data, Checkpoints & Large Files (per PROJECT.md)
 data/
 !data/README.md
-checkpoints/
+checkpoints/*
+!checkpoints/best_model.pt
 *.npz
 *.npy
 *.pgn
 *.pgn.zst
 *.pt
+!checkpoints/best_model.pt
 *.pth
 *.bin
 *.onnx
@@ -90,3 +92,5 @@ Thumbs.db
 
 # Claude / Local configs
 .claude/
+hf_space/
+
