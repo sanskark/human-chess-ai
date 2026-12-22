@@ -27,7 +27,13 @@ function initChessboard() {
     pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png',
   };
   board = Chessboard('board', config);
-  $(window).resize(board.resize);
+  $(window).on('resize orientationchange', function () {
+    clearTimeout(window.__resizeTimer);
+    window.__resizeTimer = setTimeout(() => {
+      if (board) board.resize();
+    }, 120);
+  });
+  setTimeout(() => board.resize(), 100);
 }
 
 function handleDragStart(source, piece) {

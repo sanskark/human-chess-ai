@@ -88,4 +88,4 @@ class TestHTTPClientEndpoints:
     def test_http_serve_index(self, client):
         response = client.get("/")
         assert response.status_code == 200
-        assert "Chessigma AI" in response.text
+        assert "HumanChess AI" in response.text
