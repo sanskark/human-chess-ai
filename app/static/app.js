@@ -811,3 +811,202 @@ async function initTelemetry() {
     $('#telemetry-label').text('Connecting...');
   }
 }
+
+// ==========================================
+// 8. Option 2: Psychological Game Reviewer
+// ==========================================
+let activeReview = null;
+let currentReviewIndex = -1;
+
+const DEMO_PGN = `[Event "Rated Blitz game"]
+[Site "https://lichess.org/demo"]
+[White "Player1"]
+[Black "Player2"]
+[Result "1-0"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d3 d6 6. O-O O-O 7. h3 h6 8. Re1 a6 9. Nbd2 Ba7 10. Nf1 Be6 11. Bb3 Qd7 12. Ng3 Rad8 13. Nh4 d5 1-0`;
+
+function bindReviewHandlers() {
+  $('#btn-open-review').on('click', () => {
+    $('#pgn-review-modal').removeClass('hidden');
+  });
+
+  $('#btn-close-review').on('click', () => {
+    $('#pgn-review-modal').addClass('hidden');
+  });
+
+  $('#btn-load-sample-pgn').on('click', () => {
+    $('#pgn-textarea').val(DEMO_PGN);
+  });
+
+  $('#btn-run-review').on('click', async () => {
+    const pgn = $('#pgn-textarea').val().trim();
+    if (!pgn) {
+      alert('Please paste a PGN game or click Load Sample.');
+      return;
+    }
+
+    $('#btn-run-review').text('Analyzing Game...').prop('disabled', true);
+    try {
+      const res = await fetch('/api/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pgn: pgn,
+          rating: currentRating,
+          depth: 4,
+        }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || 'Review failed');
+      }
+
+      const reviewData = await res.json();
+      $('#pgn-review-modal').addClass('hidden');
+      launchReviewMode(reviewData);
+    } catch (err) {
+      alert(`Review error: ${err.message}`);
+    } finally {
+      $('#btn-run-review').text('Start Review').prop('disabled', false);
+    }
+  });
+
+  $('#btn-exit-review').on('click', () => {
+    exitReviewMode();
+  });
+
+  // Keyboard navigation for review (Left / Right Arrow)
+  $(document).on('keydown', (e) => {
+    if (!activeReview) return;
+    if (e.key === 'ArrowRight' && currentReviewIndex < activeReview.moves.length - 1) {
+      goToReviewStep(currentReviewIndex + 1);
+    } else if (e.key === 'ArrowLeft' && currentReviewIndex > 0) {
+      goToReviewStep(currentReviewIndex - 1);
+    }
+  });
+}
+
+function launchReviewMode(data) {
+  activeReview = data;
+  currentReviewIndex = -1;
+
+  // Render summary card
+  const s = data.summary;
+  const summaryHtml = `
+    <div style="font-weight: 700; color: #fff; margin-bottom: 0.35rem;">
+      ${s.white_player} vs ${s.black_player} (${s.result})
+    </div>
+    <div class="review-stat-grid">
+      <div class="review-stat-card">
+        <div class="review-stat-val">${s.white_human_match_pct}</div>
+        <div class="review-stat-lbl">White Human Match</div>
+        <div style="font-size: 0.68rem; color: var(--text-dim); margin-top: 2px;">
+          Avg loss: ${s.white_avg_cp_loss} cp | 🔴 ${s.white_blunders}
+        </div>
+      </div>
+      <div class="review-stat-card">
+        <div class="review-stat-val">${s.black_human_match_pct}</div>
+        <div class="review-stat-lbl">Black Human Match</div>
+        <div style="font-size: 0.68rem; color: var(--text-dim); margin-top: 2px;">
+          Avg loss: ${s.black_avg_cp_loss} cp | 🔴 ${s.black_blunders}
+        </div>
+      </div>
+    </div>
+  `;
+  $('#review-summary-content').html(summaryHtml);
+  $('#review-summary-panel').removeClass('hidden');
+
+  // Render notation chips with classification icons
+  let notationHtml = '';
+  data.moves.forEach((m, idx) => {
+    const isWhite = m.turn === 'white';
+    if (isWhite) {
+      notationHtml += `<span style="color: var(--text-muted); font-size: 0.72rem; margin-left: 0.35rem;">${m.move_num}.</span>`;
+    }
+    notationHtml += `
+      <span class="review-move-chip" data-step="${idx}" id="chip-${idx}">
+        ${m.san} ${m.classification_icon}
+      </span>
+    `;
+  });
+
+  $('#history-header-title').text('Review Game Moves (Click to step)');
+  $('#history-terminal').html(notationHtml);
+
+  // Bind move chip clicks
+  $('.review-move-chip').on('click', function () {
+    const step = parseInt($(this).data('step'), 10);
+    goToReviewStep(step);
+  });
+
+  // Step to the first move
+  if (data.moves.length > 0) {
+    goToReviewStep(0);
+  }
+}
+
+function goToReviewStep(idx) {
+  if (!activeReview || idx < 0 || idx >= activeReview.moves.length) return;
+  currentReviewIndex = idx;
+  const m = activeReview.moves[idx];
+
+  $('.review-move-chip').removeClass('active-step');
+  $(`#chip-${idx}`).addClass('active-step');
+
+  // Load board state after this move
+  game.load(m.fen_after);
+  board.position(m.fen_after);
+
+  // Highlight and draw arrow for the move played
+  const from = m.uci.substring(0, 2);
+  const to = m.uci.substring(2, 4);
+  drawMoveArrow(from, to, '#38bdf8');
+  highlightSquares(from, to);
+
+  // Update turn & alerts
+  syncInterface();
+
+  // Show commentary in prediction stack
+  const commentHtml = `
+    <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 1rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+        <span style="font-weight: 800; font-size: 1.2rem; color: #fff;">
+          ${m.move_num}${m.turn === 'white' ? '.' : '...'} ${m.san} ${m.classification_icon}
+        </span>
+        <span class="persona-tag" style="text-transform: uppercase;">${m.classification}</span>
+      </div>
+      <div style="font-size: 0.85rem; color: var(--text-dim); margin-bottom: 0.85rem; line-height: 1.5;">
+        ${m.commentary}
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; font-size: 0.78rem;">
+        <div class="review-stat-card">
+          <div style="color: var(--text-muted); font-size: 0.7rem;">Expected Human #1</div>
+          <div style="font-weight: 700; color: var(--accent-cyan); font-size: 1rem;">${m.best_human_move}</div>
+          <div style="color: var(--text-dim); font-size: 0.7rem;">Played by ${m.human_pct} of Elo 1500s</div>
+        </div>
+        <div class="review-stat-card">
+          <div style="color: var(--text-muted); font-size: 0.7rem;">Stockfish Engine #1</div>
+          <div style="font-weight: 700; color: var(--accent-emerald); font-size: 1rem;">${m.best_engine_move}</div>
+          <div style="color: var(--text-dim); font-size: 0.7rem;">Centipawn Loss: ${m.eval_loss_cp} cp</div>
+        </div>
+      </div>
+    </div>
+  `;
+  $('#predictions-stack').html(commentHtml);
+}
+
+function exitReviewMode() {
+  activeReview = null;
+  currentReviewIndex = -1;
+  $('#review-summary-panel').addClass('hidden');
+  $('#history-header-title').text('Game Notation');
+  resetGame();
+}
+
+// Bind review handlers at launch
+$(document).ready(function () {
+  bindReviewHandlers();
+});
+

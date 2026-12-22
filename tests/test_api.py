@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from fastapi import HTTPException
 
-from app.main import PredictRequest, app, health_check, predict_endpoint
+from app.main import PredictRequest, ReviewRequest, app, health_check, predict_endpoint, review_endpoint
 
 # Check if TestClient / httpx is available
 try:
@@ -21,11 +21,14 @@ class TestDirectEndpoints:
     def setup_predictor(self):
         # Ensure predictor singleton is initialized for test
         import app.main as app_module
-        if app_module.predictor is None:
-            ckpt_path = Path("checkpoints/best_model.pt")
-            if ckpt_path.is_file():
+        ckpt_path = Path("checkpoints/best_model.pt")
+        if ckpt_path.is_file():
+            if app_module.predictor is None:
                 from src.predict import ChessPredictor
                 app_module.predictor = ChessPredictor(model_path=str(ckpt_path), device_str="cpu")
+            if app_module.reviewer is None:
+                from src.review import GameReviewer
+                app_module.reviewer = GameReviewer(model_path=str(ckpt_path), device_str="cpu")
 
     def test_health_check_direct(self):
         res = health_check()
@@ -63,6 +66,19 @@ class TestDirectEndpoints:
         with pytest.raises(HTTPException) as exc_info:
             predict_endpoint(req)
         assert exc_info.value.status_code == 400
+
+    def test_review_endpoint_direct(self):
+        pgn = """[Event "Test"]
+[White "Player1"]
+[Black "Player2"]
+[Result "1-0"]
+
+1. e4 e5 2. Nf3 Nc6 1-0"""
+        req = ReviewRequest(pgn=pgn, rating=1500, depth=2)
+        res = review_endpoint(req)
+        assert "summary" in res
+        assert "moves" in res
+        assert res["summary"]["total_moves"] == 4
 
 
 @pytest.mark.skipif(not HAS_TESTCLIENT, reason="httpx not installed for TestClient")

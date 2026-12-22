@@ -833,3 +833,61 @@ body {
   font-weight: 600;
   margin-right: 0.4rem;
 }
+
+/* Review Styles */
+.hidden {
+  display: none !important;
+}
+
+.game-over-modal.hidden {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  display: flex !important;
+}
+
+.review-stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+
+.review-stat-card {
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 0.4rem 0.6rem;
+}
+
+.review-stat-val {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--accent-cyan);
+}
+
+.review-stat-lbl {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.review-move-chip {
+  display: inline-block;
+  cursor: pointer;
+  padding: 0.15rem 0.35rem;
+  border-radius: 5px;
+  margin: 0.1rem 0.2rem;
+  transition: all 0.12s;
+  font-size: 0.78rem;
+}
+
+.review-move-chip:hover {
+  background: rgba(56, 189, 248, 0.25);
+  color: #ffffff;
+}
+
+.review-move-chip.active-step {
+  background: rgba(56, 189, 248, 0.35);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.4);
+  color: #ffffff;
+}
+

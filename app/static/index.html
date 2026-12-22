@@ -25,9 +25,14 @@
       <div class="brand-name">HumanChess AI</div>
       <div class="brand-model-tag">ResNet Policy</div>
     </div>
-    <div class="header-status-box" id="status-box">
-      <div class="status-dot"></div>
-      <span id="telemetry-label">Connecting to Neural Engine...</span>
+    <div style="display: flex; gap: 0.65rem; align-items: center;">
+      <button class="tool-btn btn-compact tool-btn-primary" id="btn-open-review" title="Import and Analyze PGN Game">
+        📋 Review PGN
+      </button>
+      <div class="header-status-box" id="status-box">
+        <div class="status-dot"></div>
+        <span id="telemetry-label">Connecting to Neural Engine...</span>
+      </div>
     </div>
   </header>
 
@@ -140,10 +145,19 @@
         </div>
       </div>
 
+      <!-- Review Summary Card (Active when reviewing game) -->
+      <div class="hud-panel hidden" id="review-summary-panel" style="border-color: rgba(56, 189, 248, 0.4);">
+        <div class="hud-header">
+          <span class="hud-title" style="color: var(--accent-cyan);">Psychological Report</span>
+          <button class="tool-btn btn-compact" id="btn-exit-review" style="font-size: 0.7rem; padding: 0.15rem 0.45rem;">Exit Review</button>
+        </div>
+        <div id="review-summary-content"></div>
+      </div>
+
       <!-- Game Notation Log -->
       <div class="hud-panel">
         <div class="hud-header">
-          <span class="hud-title">Game Notation</span>
+          <span class="hud-title" id="history-header-title">Game Notation</span>
           <button class="tool-btn btn-compact" id="btn-clear-history">Clear History</button>
         </div>
         <div class="history-terminal" id="history-terminal">
@@ -154,6 +168,24 @@
     </section>
 
   </main>
+
+  <!-- PGN Review Modal Overlay -->
+  <div id="pgn-review-modal" class="game-over-modal hidden">
+    <div class="modal-card" style="max-width: 480px; text-align: left;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+        <h3 class="modal-title" style="margin: 0; font-size: 1.2rem;">📋 Review Chess Game</h3>
+        <button id="btn-close-review" style="background: transparent; border: none; color: var(--text-muted); font-size: 1.25rem; cursor: pointer;">✕</button>
+      </div>
+      <p style="font-size: 0.8rem; color: var(--text-dim); margin-bottom: 0.85rem;">
+        Paste any PGN game to generate a move-by-move psychological report comparing player moves to 1500-Elo human expectations and Stockfish.
+      </p>
+      <textarea id="pgn-textarea" class="fen-input-field" style="width: 100%; height: 110px; background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 0.5rem; color: #fff; font-family: var(--font-mono); font-size: 0.78rem; resize: none; margin-bottom: 0.85rem;" placeholder="Paste standard PGN text here..."></textarea>
+      <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
+        <button class="tool-btn btn-compact" id="btn-load-sample-pgn">Load Sample</button>
+        <button class="tool-btn tool-btn-primary btn-compact" id="btn-run-review">Start Review</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Game Over Modal Overlay -->
   <div id="game-over-modal" class="game-over-modal hidden">

@@ -1,0 +1,21 @@
+# Ignore raw & processed dataset shards (do not bake 5GB of data into image)
+data/
+*.npz
+*.npy
+*.pgn
+*.pgn.zst
+*.whl
+
+# Virtual env & caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.git/
+.idea/
+.vscode/
+
+# Local model training intermediate checkpoints
+checkpoints/model_epoch_*.pt
+checkpoints/training_history.json

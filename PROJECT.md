@@ -96,7 +96,7 @@ chess-human/
 |---|---|
 | Random legal move top-1 | 7.46% (373/5000) |
 | Stockfish top-1 (human match) | 35.55% (711/2000, depth 4) |
-| Our model top-1 / top-3 | 36.85% / 62.45% (737/2000, 1249/2000) |
+| Our model top-1 / top-3 | 38.20% / 64.85% (764/2000, 1297/2000) |
 
 ## Decisions log
 (Append a line whenever a design decision is made, with the reason.)

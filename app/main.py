@@ -25,18 +25,20 @@ if project_root not in sys.path:
 from src.evaluate import find_stockfish
 from src.predict import ChessPredictor
 from src.practical import PracticalMoveRanker, PracticalMoveResult
+from src.review import GameReviewer
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
 
-# Global predictor and practical ranker singletons
+# Global singletons
 predictor: Optional[ChessPredictor] = None
 ranker: Optional[PracticalMoveRanker] = None
+reviewer: Optional[GameReviewer] = None
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global predictor, ranker
+    global predictor, ranker, reviewer
     ckpt_path = Path("checkpoints/best_model.pt")
     if ckpt_path.is_file():
         logger.info("Loading ChessPredictor from %s...", ckpt_path)
@@ -47,6 +49,9 @@ async def lifespan(app: FastAPI):
         if sf_path:
             ranker = PracticalMoveRanker(model_path=str(ckpt_path), stockfish_path=sf_path, device_str="auto")
             logger.info("PracticalMoveRanker loaded with Stockfish: %s", sf_path)
+
+        reviewer = GameReviewer(model_path=str(ckpt_path), stockfish_path=sf_path, device_str="auto")
+        logger.info("GameReviewer loaded successfully.")
     else:
         logger.warning("Checkpoint %s not found. API running in degraded mode.", ckpt_path)
     yield
@@ -170,6 +175,26 @@ def practical_endpoint(req: PracticalRequest):
         "rating": req.rating,
         "results": [asdict(r) for r in results],
     }
+
+
+class ReviewRequest(BaseModel):
+    pgn: str = Field(description="Full PGN string of the game to review")
+    rating: float = Field(default=1500.0, ge=800, le=2800, description="Player rating context")
+    depth: int = Field(default=4, ge=1, le=10, description="Stockfish search depth")
+
+
+@app.post("/api/review")
+def review_endpoint(req: ReviewRequest):
+    """Psychological and engine game review for an entire PGN."""
+    global reviewer
+    if reviewer is None:
+        raise HTTPException(status_code=503, detail="Game reviewer is not loaded.")
+
+    try:
+        report = reviewer.review_game(req.pgn, rating=req.rating, depth=req.depth)
+        return report
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Failed to review game: {e}")
 
 
 # Mount static assets and index.html
