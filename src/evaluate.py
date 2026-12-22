@@ -73,6 +73,55 @@ def find_stockfish(custom_path: Optional[str] = None) -> Optional[str]:
     return None
 
 
+PIECE_VALUES = {
+    chess.PAWN: 100,
+    chess.KNIGHT: 320,
+    chess.BISHOP: 330,
+    chess.ROOK: 500,
+    chess.QUEEN: 900,
+    chess.KING: 0,
+}
+
+CENTER_SQUARES = {chess.D4, chess.E4, chess.D5, chess.E5}
+EXTENDED_CENTER = {
+    chess.C3, chess.D3, chess.E3, chess.F3,
+    chess.C4, chess.F4, chess.C5, chess.F5,
+    chess.C6, chess.D6, chess.E6, chess.F6,
+}
+
+
+def evaluate_board_heuristics(board: chess.Board) -> float:
+    """Fast, zero-overhead heuristic evaluation in centipawns from White's perspective.
+
+    Includes material balance, central square control, mobility, and checkmate detection.
+    """
+    if board.is_checkmate():
+        return -10000.0 if board.turn == chess.WHITE else 10000.0
+    if board.is_game_over():
+        return 0.0
+
+    score = 0.0
+    for sq, piece in board.piece_map().items():
+        val = PIECE_VALUES.get(piece.piece_type, 0)
+        if piece.piece_type in (chess.PAWN, chess.KNIGHT, chess.BISHOP):
+            if sq in CENTER_SQUARES:
+                val += 25
+            elif sq in EXTENDED_CENTER:
+                val += 10
+        if piece.color == chess.WHITE:
+            score += val
+        else:
+            score -= val
+
+    legal_count = board.legal_moves.count()
+    if board.turn == chess.WHITE:
+        score += legal_count * 2.0
+    else:
+        score -= legal_count * 2.0
+
+    return float(score)
+
+
 def get_legal_move_indices(board: chess.Board) -> List[int]:
     """Return list of encoded move indices for all legal moves in board."""
     return [encode_move(move, board) for move in board.legal_moves]

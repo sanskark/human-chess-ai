@@ -475,7 +475,7 @@ async function fetchHeadToHeadComparison() {
   }
 
   $('#predictions-stack').html(
-    '<div style="text-align: center; color: var(--accent-cyan); padding: 1.5rem;">Stockfish vs Human Head-to-Head...</div>'
+    '<div style="text-align: center; color: var(--accent-cyan); padding: 1.5rem;">Dual Move Analysis...</div>'
   );
 
   const startTime = performance.now();
@@ -513,7 +513,7 @@ function renderHeadToHeadCard(data) {
   const isAgree = data.agreement;
 
   const badgeHtml = isAgree
-    ? '<div class="compare-badge-agreement">🟢 Consensus: Human & Stockfish Agree</div>'
+    ? '<div class="compare-badge-agreement">🟢 Consensus: Human & Principled Agree</div>'
     : '<div class="compare-badge-divergence">⚡ Human Tactical Divergence Detected</div>';
 
   const html = `
@@ -526,7 +526,7 @@ function renderHeadToHeadCard(data) {
           <div style="font-size: 0.75rem; color: var(--accent-cyan); font-family: var(--font-mono);">${human.pct || (human.probability ? (human.probability * 100).toFixed(1) + '%' : '')} probability</div>
         </div>
         <div class="compare-col">
-          <div style="font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase;">💻 Stockfish Choice</div>
+          <div style="font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase;">♟️ Principled Choice</div>
           <div style="font-size: 1.25rem; font-weight: 800; color: #ffffff;">${engine.san}</div>
           <div style="font-size: 0.75rem; color: var(--accent-emerald); font-family: var(--font-mono);">${data.engine_eval} evaluation</div>
         </div>
@@ -600,7 +600,7 @@ async function fetchPracticalRankings() {
   }
 
   $('#predictions-stack').html(
-    '<div style="text-align: center; color: var(--accent-cyan); padding: 1.5rem;">Stockfish psychological minimax...</div>'
+    '<div style="text-align: center; color: var(--accent-cyan); padding: 1.5rem;">Computing psychological expected outcome...</div>'
   );
 
   const startTime = performance.now();

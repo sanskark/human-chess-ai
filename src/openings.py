@@ -119,7 +119,8 @@ class OpeningAnalyzer:
     def analyze_trap(self, trap: OpeningTrap, rating: float = 1500.0) -> Dict[str, Any]:
         """Analyze how likely a human at a given rating falls into this trap."""
         board = chess.Board(trap.fen)
-        predictions = self.predictor.predict(board, rating=rating, top_k=8)
+        num_legal = len(list(board.legal_moves))
+        predictions = self.predictor.predict(board, rating=rating, top_k=num_legal)
 
         # Locate blunder probability
         blunder_prob = 0.0

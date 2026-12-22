@@ -21,7 +21,7 @@ project_root = str(Path(__file__).resolve().parent.parent)
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
-from src.evaluate import find_stockfish, DEFAULT_STOCKFISH_PATH
+from src.evaluate import find_stockfish, DEFAULT_STOCKFISH_PATH, evaluate_board_heuristics
 from src.predict import ChessPredictor, DEFAULT_MODEL_PATH
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -56,37 +56,39 @@ class PracticalMoveRanker:
         else:
             self.predictor = ChessPredictor(model_path=model_path, device_str=device_str)
 
-        resolved_sf = find_stockfish(stockfish_path)
-        if not resolved_sf:
-            raise FileNotFoundError(
-                f"Stockfish executable not found at '{stockfish_path}'. "
-                f"Please install Stockfish or provide a valid path."
-            )
-        self.stockfish_path = resolved_sf
-        logger.info("PracticalMoveRanker initialized with Stockfish: %s", self.stockfish_path)
+        self.stockfish_path = find_stockfish(stockfish_path)
+        if self.stockfish_path:
+            logger.info("PracticalMoveRanker initialized with Stockfish: %s", self.stockfish_path)
+        else:
+            logger.info("PracticalMoveRanker initialized in pure-neural / heuristic mode (no Stockfish binary).")
 
     def _eval_position(
         self,
-        engine: chess.engine.SimpleEngine,
+        engine: Optional[chess.engine.SimpleEngine],
         board: chess.Board,
         perspective: chess.Color,
         depth: int = 6,
     ) -> float:
         """Evaluate position from perspective's point of view in centipawns."""
         if board.is_checkmate():
-            # If side to move is checkmated, winner is not board.turn
             return 10000.0 if board.turn != perspective else -10000.0
         if board.is_game_over():
             return 0.0
 
-        info = engine.analyse(board, chess.engine.Limit(depth=depth))
-        score = info["score"].pov(perspective)
+        if engine is not None:
+            try:
+                info = engine.analyse(board, chess.engine.Limit(depth=depth))
+                score = info["score"].pov(perspective)
+                if score.is_mate():
+                    mate_in = score.mate()
+                    return 10000.0 if mate_in > 0 else -10000.0
+                return float(score.score())
+            except Exception:
+                pass
 
-        if score.is_mate():
-            mate_in = score.mate()
-            return 10000.0 if mate_in > 0 else -10000.0
-
-        return float(score.score())
+        # Zero-overhead pure Python heuristic evaluation
+        white_score = evaluate_board_heuristics(board)
+        return white_score if perspective == chess.WHITE else -white_score
 
     @staticmethod
     def cp_to_win_prob(cp: float) -> float:
@@ -123,11 +125,13 @@ class PracticalMoveRanker:
             return []
 
         results = []
-        engine = chess.engine.SimpleEngine.popen_uci(self.stockfish_path)
-        try:
-            engine.configure({"Threads": 1, "Hash": 16})
-        except Exception:
-            pass
+        engine = None
+        if self.stockfish_path:
+            try:
+                engine = chess.engine.SimpleEngine.popen_uci(self.stockfish_path)
+                engine.configure({"Threads": 1, "Hash": 16})
+            except Exception:
+                engine = None
 
         try:
             for cand in candidate_predictions:
@@ -209,7 +213,11 @@ class PracticalMoveRanker:
                 ))
 
         finally:
-            engine.quit()
+            if engine:
+                try:
+                    engine.quit()
+                except Exception:
+                    pass
 
         # 4. Rank by Expected Outcome (highest practical eval first)
         results.sort(key=lambda r: r.expected_eval_cp, reverse=True)

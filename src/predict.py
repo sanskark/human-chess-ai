@@ -54,7 +54,12 @@ class ChessPredictor:
         channels = cfg_dict.get("channels", 64)
         blocks = cfg_dict.get("num_res_blocks", 6)
 
-        self.model = ChessResNet(ModelConfig(channels=channels, num_res_blocks=blocks)).to(self.device)
+        self.model = ChessResNet(ModelConfig(channels=channels, num_res_blocks=blocks))
+        if checkpoint.get("quantized") and self.device.type == "cpu":
+            self.model = torch.ao.quantization.quantize_dynamic(
+                self.model, {torch.nn.Linear}, dtype=torch.qint8
+            )
+        self.model.to(self.device)
         self.model.load_state_dict(checkpoint["model_state_dict"])
         self.model.eval()
 

@@ -19,7 +19,7 @@ project_root = str(Path(__file__).resolve().parent.parent)
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
-from src.evaluate import find_stockfish
+from src.evaluate import find_stockfish, evaluate_board_heuristics
 from src.predict import ChessPredictor, DEFAULT_MODEL_PATH
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
@@ -87,18 +87,24 @@ class GameReviewer:
         logger.info("GameReviewer initialized. Stockfish available: %s", bool(self.stockfish_path))
 
     def _eval_board(self, engine: Optional[chess.engine.SimpleEngine], board: chess.Board, perspective: chess.Color, depth: int = 4) -> float:
-        if not engine:
-            return 0.0
         if board.is_checkmate():
             return 10000.0 if board.turn != perspective else -10000.0
         if board.is_game_over():
             return 0.0
 
-        info = engine.analyse(board, chess.engine.Limit(depth=depth))
-        score = info["score"].pov(perspective)
-        if score.is_mate():
-            return 10000.0 if score.mate() > 0 else -10000.0
-        return float(score.score())
+        if engine:
+            try:
+                info = engine.analyse(board, chess.engine.Limit(depth=depth))
+                score = info["score"].pov(perspective)
+                if score.is_mate():
+                    return 10000.0 if score.mate() > 0 else -10000.0
+                return float(score.score())
+            except Exception:
+                pass
+
+        # Zero-overhead pure Python heuristic evaluation
+        white_score = evaluate_board_heuristics(board)
+        return white_score if perspective == chess.WHITE else -white_score
 
     def review_game(
         self,
@@ -125,7 +131,7 @@ class GameReviewer:
                 engine = chess.engine.SimpleEngine.popen_uci(self.stockfish_path)
                 engine.configure({"Threads": 1, "Hash": 16})
             except Exception as e:
-                logger.warning("Could not launch Stockfish for review: %e", e)
+                logger.warning("Could not launch Stockfish for review: %s", e)
 
         reviews: List[MoveReview] = []
         board = game.board()

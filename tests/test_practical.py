@@ -50,6 +50,16 @@ class TestPracticalMoveRanker:
         # Results should be sorted by expected eval descending
         assert results[0].expected_eval_cp >= results[1].expected_eval_cp
 
+    def test_rank_heuristic_mode_without_stockfish(self):
+        ckpt_path = Path("checkpoints/best_model.pt")
+        if not ckpt_path.is_file():
+            pytest.skip("Model checkpoint not found.")
+        ranker_heuristic = PracticalMoveRanker(model_path=str(ckpt_path), stockfish_path=None, device_str="cpu")
+        board = chess.Board()
+        results = ranker_heuristic.rank_moves(board, rating=1500, top_candidates=2, opponent_replies_count=2)
+        assert len(results) == 2
+        assert isinstance(results[0], PracticalMoveResult)
+
     def test_format_practical_table(self):
         dummy_results = [
             PracticalMoveResult(
