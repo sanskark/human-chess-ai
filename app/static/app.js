@@ -1,13 +1,21 @@
 /**
- * Chessigma-Inspired Human Move Predictor Controller
- * Supports both Human Move Likelihood and Stage 8 Practical Move Ranking
+ * HumanChess AI — Advanced Interactive Client
+ * Features:
+ * 1. Visual SVG Move Arrows & Live Square Highlights
+ * 2. Play vs. Human AI Sparring Mode (with organic probability sampling)
+ * 3. Zero-dependency Synthetic Web Audio API Sound Effects
+ * 4. Dual Mode: Human Likelihood vs Stage 8 Practical Ranker
  */
 
+// State variables
 let game = new Chess();
 let board = null;
 let currentRating = 1500;
-let currentMode = 'human'; // 'human' or 'practical'
+let currentMode = 'human';       // 'human' or 'practical'
+let gameMode = 'analysis';       // 'analysis', 'play-white', 'play-black'
+let soundEnabled = true;
 let currentPredictions = [];
+let audioCtx = null;
 
 $(document).ready(function () {
   initChessboard();
@@ -16,7 +24,190 @@ $(document).ready(function () {
   fetchPredictions();
 });
 
-// Initialize interactive chessboard
+// ==========================================
+// 1. Synthetic Web Audio Engine (Zero Assets)
+// ==========================================
+function getAudioContext() {
+  if (!audioCtx) {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (AudioContext) {
+      audioCtx = new AudioContext();
+    }
+  }
+  if (audioCtx && audioCtx.state === 'suspended') {
+    audioCtx.resume();
+  }
+  return audioCtx;
+}
+
+function playSound(type) {
+  if (!soundEnabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+
+  if (type === 'move') {
+    // Gentle woody thud
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(180, now);
+    osc.frequency.exponentialRampToValueAtTime(80, now + 0.08);
+    gain.gain.setValueAtTime(0.3, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+    osc.start(now);
+    osc.stop(now + 0.08);
+  } else if (type === 'capture') {
+    // Sharp snap
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(320, now);
+    osc.frequency.exponentialRampToValueAtTime(110, now + 0.1);
+    gain.gain.setValueAtTime(0.4, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+    osc.start(now);
+    osc.stop(now + 0.1);
+  } else if (type === 'check') {
+    // Resonant alert ping
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(540, now);
+    osc.frequency.setValueAtTime(440, now + 0.08);
+    gain.gain.setValueAtTime(0.4, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
+    osc.start(now);
+    osc.stop(now + 0.25);
+  } else if (type === 'victory') {
+    // Ascending victory chime
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(350, now);
+    osc.frequency.exponentialRampToValueAtTime(600, now + 0.25);
+    gain.gain.setValueAtTime(0.3, now);
+    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+    osc.start(now);
+    osc.stop(now + 0.35);
+  }
+}
+
+// ==========================================
+// 2. Visual SVG Move Arrows & Highlights
+// ==========================================
+function squareToCoordinates(sq) {
+  if (!sq || sq.length < 2) return null;
+  const fileChar = sq[0].toLowerCase();
+  const rankNum = parseInt(sq[1], 10);
+  const fileIdx = 'abcdefgh'.indexOf(fileChar);
+  const rankIdx = rankNum - 1;
+
+  if (fileIdx < 0 || rankIdx < 0) return null;
+
+  const isBlackOrientation = board && board.orientation() === 'black';
+  const col = isBlackOrientation ? 7 - fileIdx : fileIdx;
+  const row = isBlackOrientation ? rankIdx : 7 - rankIdx;
+
+  // Exact pixel coordinate in 800x800 SVG grid (each square is 100x100)
+  return {
+    x: col * 100 + 50,
+    y: row * 100 + 50,
+  };
+}
+
+function clearArrows() {
+  $('#board-arrows-svg').empty();
+}
+
+function drawMoveArrow(fromSq, toSq, color = '#38bdf8') {
+  clearArrows();
+  const from = squareToCoordinates(fromSq);
+  const to = squareToCoordinates(toSq);
+  if (!from || !to) return;
+
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  if (dist < 10) return;
+
+  const ux = dx / dist;
+  const uy = dy / dist;
+  const nx = -uy;
+  const ny = ux;
+
+  // Crisp arrow geometry (in 800x800 coordinate system)
+  const ws = 11; // Shaft half-width (22px wide)
+  const wh = 25; // Head half-width (50px wide)
+  const lh = 36; // Head length
+  const os = 20; // Origin start offset
+  const ot = 18; // Target tip offset
+
+  // Polygon vertices for smooth, contiguous arrow
+  const p1x = from.x + os * ux - ws * nx;
+  const p1y = from.y + os * uy - ws * ny;
+
+  const p2x = to.x - (ot + lh) * ux - ws * nx;
+  const p2y = to.y - (ot + lh) * uy - ws * ny;
+
+  const p3x = to.x - (ot + lh) * ux - wh * nx;
+  const p3y = to.y - (ot + lh) * uy - wh * ny;
+
+  const p4x = to.x - ot * ux;
+  const p4y = to.y - ot * uy;
+
+  const p5x = to.x - (ot + lh) * ux + wh * nx;
+  const p5y = to.y - (ot + lh) * uy + wh * ny;
+
+  const p6x = to.x - (ot + lh) * ux + ws * nx;
+  const p6y = to.y - (ot + lh) * uy + ws * ny;
+
+  const p7x = from.x + os * ux + ws * nx;
+  const p7y = from.y + os * uy + ws * ny;
+
+  const pathData =
+    `M ${p1x.toFixed(1)} ${p1y.toFixed(1)} ` +
+    `L ${p2x.toFixed(1)} ${p2y.toFixed(1)} ` +
+    `L ${p3x.toFixed(1)} ${p3y.toFixed(1)} ` +
+    `L ${p4x.toFixed(1)} ${p4y.toFixed(1)} ` +
+    `L ${p5x.toFixed(1)} ${p5y.toFixed(1)} ` +
+    `L ${p6x.toFixed(1)} ${p6y.toFixed(1)} ` +
+    `L ${p7x.toFixed(1)} ${p7y.toFixed(1)} ` +
+    `A ${ws} ${ws} 0 0 1 ${p1x.toFixed(1)} ${p1y.toFixed(1)} Z`;
+
+  const svg = document.getElementById('board-arrows-svg');
+  if (!svg) return;
+
+  // Origin square subtle disc
+  const originDisc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  originDisc.setAttribute('cx', from.x);
+  originDisc.setAttribute('cy', from.y);
+  originDisc.setAttribute('r', '16');
+  originDisc.setAttribute('fill', color);
+  originDisc.setAttribute('opacity', '0.4');
+  svg.appendChild(originDisc);
+
+  // Arrow body path
+  const arrowPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  arrowPath.setAttribute('d', pathData);
+  arrowPath.setAttribute('fill', color);
+  arrowPath.setAttribute('opacity', '0.88');
+  arrowPath.setAttribute('stroke', '#090d14');
+  arrowPath.setAttribute('stroke-width', '2');
+  arrowPath.setAttribute('stroke-linejoin', 'round');
+  svg.appendChild(arrowPath);
+}
+
+function highlightSquares(fromSq, toSq) {
+  $('.square-55d63').removeClass('highlight-target highlight-source');
+  if (fromSq) $(`.square-${fromSq}`).addClass('highlight-source');
+  if (toSq) $(`.square-${toSq}`).addClass('highlight-target');
+}
+
+function clearSquareHighlights() {
+  $('.square-55d63').removeClass('highlight-target highlight-source');
+}
+
+// ==========================================
+// 3. Chessboard Setup & Drag Events
+// ==========================================
 function initChessboard() {
   const config = {
     draggable: true,
@@ -27,10 +218,14 @@ function initChessboard() {
     pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png',
   };
   board = Chessboard('board', config);
+
   $(window).on('resize orientationchange', function () {
     clearTimeout(window.__resizeTimer);
     window.__resizeTimer = setTimeout(() => {
-      if (board) board.resize();
+      if (board) {
+        board.resize();
+        redrawPrimaryArrow();
+      }
     }, 120);
   });
   setTimeout(() => board.resize(), 100);
@@ -39,7 +234,11 @@ function initChessboard() {
 function handleDragStart(source, piece) {
   if (game.game_over()) return false;
 
-  // Only allow dragging pieces for the active side
+  // In Sparring mode, only allow human player to move their side
+  if (gameMode === 'play-white' && game.turn() !== 'w') return false;
+  if (gameMode === 'play-black' && game.turn() !== 'b') return false;
+
+  // Standard turn check
   if (
     (game.turn() === 'w' && piece.search(/^b/) !== -1) ||
     (game.turn() === 'b' && piece.search(/^w/) !== -1)
@@ -49,6 +248,7 @@ function handleDragStart(source, piece) {
 }
 
 function handleDrop(source, target) {
+  const isCapture = game.get(target) !== null;
   const move = game.move({
     from: source,
     to: target,
@@ -57,15 +257,105 @@ function handleDrop(source, target) {
 
   if (move === null) return 'snapback';
 
+  // Play appropriate sound
+  if (game.in_check()) {
+    playSound('check');
+  } else if (isCapture) {
+    playSound('capture');
+  } else {
+    playSound('move');
+  }
+
+  highlightSquares(source, target);
   syncInterface();
-  fetchPredictions();
+
+  // If in Sparring mode, trigger AI reply
+  if (gameMode !== 'analysis' && !game.game_over()) {
+    handleAiSparringTurn();
+  } else {
+    fetchPredictions();
+  }
 }
 
 function handleSnapEnd() {
   board.position(game.fen());
 }
 
-// Synchronize all UI indicators
+// ==========================================
+// 4. Play vs. Human AI Sparring Mode
+// ==========================================
+function isHumanTurn() {
+  if (gameMode === 'analysis') return true;
+  if (gameMode === 'play-white') return game.turn() === 'w';
+  if (gameMode === 'play-black') return game.turn() === 'b';
+  return true;
+}
+
+async function handleAiSparringTurn() {
+  $('#telemetry-label').text('Human AI is thinking...');
+  $('#predictions-stack').html(
+    '<div style="text-align: center; color: var(--accent-cyan); padding: 1.5rem;">Opponent is selecting a move...</div>'
+  );
+
+  const delayMs = 400 + Math.random() * 400; // Human-like thinking pause
+  await new Promise((r) => setTimeout(r, delayMs));
+
+  try {
+    const response = await fetch('/api/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fen: game.fen(),
+        rating: currentRating,
+        top_k: 5,
+      }),
+    });
+
+    if (!response.ok) throw new Error('AI prediction failed');
+    const data = await response.json();
+    const moves = data.moves;
+
+    if (!moves || moves.length === 0) return;
+
+    // Sample move: 75% choose #1, 20% choose #2, 5% choose #3 for realistic variety
+    let chosen = moves[0];
+    const rand = Math.random();
+    if (moves.length >= 2 && rand > 0.75 && rand <= 0.95) {
+      chosen = moves[1];
+    } else if (moves.length >= 3 && rand > 0.95) {
+      chosen = moves[2];
+    }
+
+    const from = chosen.uci.substring(0, 2);
+    const to = chosen.uci.substring(2, 4);
+    const promo = chosen.uci.length > 4 ? chosen.uci.substring(4, 5) : 'q';
+
+    const isCapture = game.get(to) !== null;
+    game.move({ from, to, promotion: promo });
+
+    board.position(game.fen());
+
+    if (game.in_check()) {
+      playSound('check');
+    } else if (isCapture) {
+      playSound('capture');
+    } else {
+      playSound('move');
+    }
+
+    highlightSquares(from, to);
+    syncInterface();
+    fetchPredictions();
+  } catch (err) {
+    console.error('Sparring error:', err);
+  } finally {
+    initTelemetry();
+  }
+}
+
+// ==========================================
+// 5. Interface Synchronization & Game Over
+// ==========================================
 function syncInterface() {
   const isWhite = game.turn() === 'w';
   const turnLabel = isWhite ? 'White to Move' : 'Black to Move';
@@ -79,8 +369,11 @@ function syncInterface() {
   let alertText = '';
   if (game.in_checkmate()) {
     alertText = `Checkmate! ${isWhite ? 'Black' : 'White'} wins.`;
+    showGameOverModal('Checkmate!', alertText, '🏆');
+    playSound('victory');
   } else if (game.in_draw()) {
-    alertText = 'Game Drawn';
+    alertText = 'Draw!';
+    showGameOverModal('Game Drawn', 'Drawn by stalemate or repetition.', '🤝');
   } else if (game.in_check()) {
     alertText = '⚠️ Check!';
   }
@@ -91,6 +384,17 @@ function syncInterface() {
 
   // Game notation log
   renderNotationTerminal();
+}
+
+function showGameOverModal(title, message, icon = '🏆') {
+  $('#modal-title').text(title);
+  $('#modal-message').text(message);
+  $('#modal-icon').text(icon);
+  $('#game-over-modal').removeClass('hidden');
+}
+
+function hideGameOverModal() {
+  $('#game-over-modal').addClass('hidden');
 }
 
 // Render clean notation log in pairs
@@ -120,7 +424,9 @@ function renderNotationTerminal() {
   container.scrollTop = container.scrollHeight;
 }
 
-// Main fetch dispatcher
+// ==========================================
+// 6. Fetch Predictions & Renderings
+// ==========================================
 function fetchPredictions() {
   if (currentMode === 'practical') {
     fetchPracticalRankings();
@@ -129,12 +435,12 @@ function fetchPredictions() {
   }
 }
 
-// Mode 1: Fetch live human likelihood predictions
 async function fetchHumanMovePredictions() {
   if (game.game_over()) {
     $('#predictions-stack').html(
-      '<div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Game Over — No legal moves</div>'
+      '<div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Game Over</div>'
     );
+    clearArrows();
     return;
   }
 
@@ -158,25 +464,26 @@ async function fetchHumanMovePredictions() {
 
     currentPredictions = data.moves;
     renderHumanPredictionsCards(data.moves);
+    redrawPrimaryArrow();
   } catch (err) {
     console.error('Human prediction error:', err);
     $('#predictions-stack').html(
-      '<div style="text-align: center; color: var(--accent-amber); padding: 1.5rem;">Connecting to model...</div>'
+      '<div style="text-align: center; color: var(--accent-amber); padding: 1.5rem;">Model connecting...</div>'
     );
   }
 }
 
-// Mode 2: Fetch Stage 8 Practical Move Rankings (Stockfish + Human)
 async function fetchPracticalRankings() {
   if (game.game_over()) {
     $('#predictions-stack').html(
       '<div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Game Over</div>'
     );
+    clearArrows();
     return;
   }
 
   $('#predictions-stack').html(
-    '<div style="text-align: center; color: var(--accent-cyan); padding: 1.5rem;">Analyzing opponent psychology with Stockfish...</div>'
+    '<div style="text-align: center; color: var(--accent-cyan); padding: 1.5rem;">Stockfish psychological minimax...</div>'
   );
 
   const startTime = performance.now();
@@ -199,7 +506,7 @@ async function fetchPracticalRankings() {
     const duration = Math.round(performance.now() - startTime);
     $('#inference-latency').text(`${duration}ms (Stockfish + Human)`);
 
-    currentPredictions = data.results.map(r => ({
+    currentPredictions = data.results.map((r) => ({
       rank: r.rank,
       uci: r.move_uci,
       san: r.move_san,
@@ -208,19 +515,31 @@ async function fetchPracticalRankings() {
     }));
 
     renderPracticalCards(data.results);
+    redrawPrimaryArrow();
   } catch (err) {
     console.error('Practical ranking error:', err);
     $('#predictions-stack').html(
-      '<div style="text-align: center; color: var(--accent-rose); padding: 1.5rem;">Stockfish practical analysis unavailable. Make sure Stockfish is configured.</div>'
+      '<div style="text-align: center; color: var(--accent-rose); padding: 1.5rem;">Stockfish analysis unavailable.</div>'
     );
   }
 }
 
-// Render Mode 1: Human Likely Move Cards
+function redrawPrimaryArrow() {
+  if (currentPredictions && currentPredictions.length > 0) {
+    const topUci = currentPredictions[0].uci;
+    const from = topUci.substring(0, 2);
+    const to = topUci.substring(2, 4);
+    const color = currentMode === 'practical' ? '#10b981' : '#00d2ff';
+    drawMoveArrow(from, to, color);
+  } else {
+    clearArrows();
+  }
+}
+
 function renderHumanPredictionsCards(moves) {
   if (!moves || moves.length === 0) {
     $('#predictions-stack').html(
-      '<div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">No legal moves available</div>'
+      '<div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">No legal moves</div>'
     );
     return;
   }
@@ -244,10 +563,9 @@ function renderHumanPredictionsCards(moves) {
   });
 
   $('#predictions-stack').html(html);
-  bindCardClick();
+  bindCardInteractions();
 }
 
-// Render Mode 2: Stage 8 Practical Move Cards
 function renderPracticalCards(results) {
   if (!results || results.length === 0) {
     $('#predictions-stack').html(
@@ -268,7 +586,7 @@ function renderPracticalCards(results) {
       const topRep = r.opponent_replies[0];
       replyHtml = `
         <div class="reply-preview-subtext">
-          Opponent: <b style="color: #ffffff;">${topRep.san}</b> (${topRep.pct}) → eval: ${topRep.eval_str}
+          Anticipated: <b style="color: #ffffff;">${topRep.san}</b> (${topRep.pct}) → eval: ${topRep.eval_str}
         </div>
       `;
     }
@@ -284,7 +602,7 @@ function renderPracticalCards(results) {
               <span class="uci-technical-tag">${r.human_pct} human</span>
             </div>
             <div style="display: flex; gap: 0.5rem; align-items: center;">
-              <span style="font-size: 0.8rem; font-family: var(--font-mono); color: var(--accent-emerald);">Win ${winRate}%</span>
+              <span style="font-size: 0.78rem; font-family: var(--font-mono); color: var(--accent-emerald);">Win ${winRate}%</span>
               <div class="probability-pill">${evalSign}</div>
             </div>
           </div>
@@ -295,36 +613,62 @@ function renderPracticalCards(results) {
   });
 
   $('#predictions-stack').html(html);
-  bindCardClick();
+  bindCardInteractions();
 }
 
-function bindCardClick() {
+function bindCardInteractions() {
+  // Hover to preview move arrow & highlight square
+  $('.prediction-item').on('mouseenter', function () {
+    const uci = $(this).data('uci');
+    const from = uci.substring(0, 2);
+    const to = uci.substring(2, 4);
+    drawMoveArrow(from, to, '#38bdf8');
+    highlightSquares(from, to);
+  });
+
+  $('.prediction-item').on('mouseleave', function () {
+    redrawPrimaryArrow();
+    clearSquareHighlights();
+  });
+
+  // Click card to execute move
   $('.prediction-item').on('click', function () {
     const uci = $(this).data('uci');
-    executeUciMove(uci);
+    executeMove(uci);
   });
 }
 
-// Execute move by UCI string
-function executeUciMove(uci) {
+function executeMove(uci) {
   const from = uci.substring(0, 2);
   const to = uci.substring(2, 4);
   const promo = uci.length > 4 ? uci.substring(4, 5) : 'q';
 
-  const move = game.move({
-    from: from,
-    to: to,
-    promotion: promo,
-  });
+  const isCapture = game.get(to) !== null;
+  const move = game.move({ from, to, promotion: promo });
 
   if (move !== null) {
     board.position(game.fen());
+
+    if (game.in_check()) {
+      playSound('check');
+    } else if (isCapture) {
+      playSound('capture');
+    } else {
+      playSound('move');
+    }
+
+    highlightSquares(from, to);
     syncInterface();
-    fetchPredictions();
+
+    if (gameMode !== 'analysis' && !game.game_over()) {
+      handleAiSparringTurn();
+    } else {
+      fetchPredictions();
+    }
   }
 }
 
-// Determine rating tier label
+// Rating tier helper
 function getRatingTierLabel(rating) {
   if (rating < 1300) return 'Novice Tier';
   if (rating <= 1450) return 'Club Improver';
@@ -333,31 +677,42 @@ function getRatingTierLabel(rating) {
   return 'Tournament Master';
 }
 
-// Bind interactive UI buttons and sliders
+// ==========================================
+// 7. Event Handlers
+// ==========================================
 function bindEventHandlers() {
-  $('#btn-flip').on('click', () => board.flip());
+  $('#btn-flip').on('click', () => {
+    board.flip();
+    redrawPrimaryArrow();
+  });
 
   $('#btn-undo').on('click', () => {
     game.undo();
+    if (gameMode !== 'analysis') game.undo(); // Undo user + AI move
     board.position(game.fen());
+    clearSquareHighlights();
     syncInterface();
     fetchPredictions();
   });
 
   $('#btn-reset').on('click', () => {
-    game.reset();
-    board.position('start');
-    syncInterface();
-    fetchPredictions();
+    resetGame();
   });
 
   $('#btn-play-top').on('click', () => {
     if (currentPredictions && currentPredictions.length > 0) {
-      executeUciMove(currentPredictions[0].uci);
+      executeMove(currentPredictions[0].uci);
     }
   });
 
-  // Mode Toggle Handlers
+  // Sound Toggle
+  $('#btn-sound-toggle').on('click', function () {
+    soundEnabled = !soundEnabled;
+    $(this).text(soundEnabled ? '🔊' : '🔇');
+    $(this).attr('title', soundEnabled ? 'Audio Enabled' : 'Audio Muted');
+  });
+
+  // Mode Toggle (Human Likelihood vs Practical Ranker)
   $('#btn-mode-human').on('click', function () {
     currentMode = 'human';
     $('.mode-pill').removeClass('active');
@@ -372,6 +727,25 @@ function bindEventHandlers() {
     fetchPredictions();
   });
 
+  // Sparring Mode Bar Tabs
+  $('.mode-tab').on('click', function () {
+    const selectedMode = $(this).data('game-mode');
+    gameMode = selectedMode;
+    $('.mode-tab').removeClass('active');
+    $(this).addClass('active');
+
+    resetGame();
+
+    if (gameMode === 'play-black') {
+      board.orientation('black');
+      // AI makes opening move as White
+      handleAiSparringTurn();
+    } else {
+      board.orientation('white');
+    }
+  });
+
+  // Elo Slider
   $('#elo-slider').on('input', function () {
     currentRating = parseInt($(this).val(), 10);
     $('#elo-display').text(currentRating);
@@ -380,10 +754,12 @@ function bindEventHandlers() {
 
   $('#elo-slider').on('change', () => fetchPredictions());
 
+  // FEN bar
   $('#btn-load-fen').on('click', () => {
     const fen = $('#fen-input').val().trim();
     if (game.load(fen)) {
       board.position(game.fen());
+      clearSquareHighlights();
       syncInterface();
       fetchPredictions();
     } else {
@@ -400,15 +776,26 @@ function bindEventHandlers() {
     });
   });
 
-  $('#btn-clear-history').on('click', () => {
-    game.reset();
-    board.position('start');
-    syncInterface();
-    fetchPredictions();
+  $('#btn-clear-history').on('click', () => resetGame());
+
+  // Game Over Modal Rematch
+  $('#btn-modal-rematch').on('click', () => {
+    hideGameOverModal();
+    resetGame();
   });
 }
 
-// Query backend health and device
+function resetGame() {
+  game.reset();
+  board.position('start');
+  clearSquareHighlights();
+  clearArrows();
+  hideGameOverModal();
+  syncInterface();
+  fetchPredictions();
+}
+
+// Telemetry
 async function initTelemetry() {
   try {
     const res = await fetch('/api/health');

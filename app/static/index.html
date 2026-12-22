@@ -45,9 +45,25 @@
           <div class="board-state-alert" id="board-alert"></div>
         </div>
 
-        <!-- Chessboard Mount -->
+        <!-- Sparring / Analysis Mode Switcher -->
+        <div class="game-mode-bar">
+          <button class="mode-tab active" data-game-mode="analysis" id="tab-analysis" title="Analyze any position">
+            🔍 Analysis
+          </button>
+          <button class="mode-tab" data-game-mode="play-white" id="tab-play-white" title="Play as White vs Human-1500 AI">
+            ♔ Play White
+          </button>
+          <button class="mode-tab" data-game-mode="play-black" id="tab-play-black" title="Play as Black vs Human-1500 AI">
+            ♚ Play Black
+          </button>
+        </div>
+
+        <!-- Chessboard Mount with SVG Arrows Overlay -->
         <div id="board-wrapper">
           <div id="board"></div>
+          <svg id="board-arrows-svg" viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg">
+            <!-- Professional SVG chess arrows rendered dynamically -->
+          </svg>
         </div>
 
         <!-- Controls Toolbar -->
@@ -69,8 +85,9 @@
         <!-- FEN Utility Console -->
         <div class="fen-console-row">
           <input type="text" id="fen-input" class="fen-input-field" placeholder="Paste FEN position..." spellcheck="false">
-          <button class="tool-btn btn-compact" id="btn-load-fen">Load FEN</button>
+          <button class="tool-btn btn-compact" id="btn-load-fen">Load</button>
           <button class="tool-btn btn-compact" id="btn-copy-fen" title="Copy Current FEN">📋 Copy</button>
+          <button class="tool-btn btn-compact" id="btn-sound-toggle" title="Toggle Tactile Audio">🔊</button>
         </div>
       </div>
     </section>
@@ -137,6 +154,18 @@
     </section>
 
   </main>
+
+  <!-- Game Over Modal Overlay -->
+  <div id="game-over-modal" class="game-over-modal hidden">
+    <div class="modal-card">
+      <div class="modal-icon" id="modal-icon">🏆</div>
+      <h3 class="modal-title" id="modal-title">Game Over</h3>
+      <p class="modal-message" id="modal-message">White wins by checkmate.</p>
+      <button class="tool-btn tool-btn-primary" id="btn-modal-rematch" style="width: 100%;">
+        Play Again
+      </button>
+    </div>
+  </div>
 
   <!-- External Libraries (CDN) -->
   <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
