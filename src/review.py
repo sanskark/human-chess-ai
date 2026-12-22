@@ -76,8 +76,13 @@ class GameReviewer:
         model_path: str = DEFAULT_MODEL_PATH,
         stockfish_path: Optional[str] = None,
         device_str: str = "auto",
+        predictor: Optional[ChessPredictor] = None,
     ):
-        self.predictor = ChessPredictor(model_path=model_path, device_str=device_str)
+        if predictor is not None:
+            self.predictor = predictor
+        else:
+            self.predictor = ChessPredictor(model_path=model_path, device_str=device_str)
+
         self.stockfish_path = find_stockfish(stockfish_path)
         logger.info("GameReviewer initialized. Stockfish available: %s", bool(self.stockfish_path))
 
@@ -118,6 +123,7 @@ class GameReviewer:
         if self.stockfish_path:
             try:
                 engine = chess.engine.SimpleEngine.popen_uci(self.stockfish_path)
+                engine.configure({"Threads": 1, "Hash": 16})
             except Exception as e:
                 logger.warning("Could not launch Stockfish for review: %e", e)
 

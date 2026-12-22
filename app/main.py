@@ -6,17 +6,22 @@ and hosts the interactive web chessboard.
 
 from contextlib import asynccontextmanager
 from dataclasses import asdict
+import gc
 import logging
 from pathlib import Path
 import sys
 from typing import Dict, List, Optional
 import chess
 import chess.engine
+import torch
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+
+# Limit PyTorch CPU threads to conserve memory in low-resource cloud environments (Render Free Tier 512MB)
+torch.set_num_threads(1)
 
 # Ensure root is in sys.path
 project_root = str(Path(__file__).resolve().parent.parent)
@@ -52,11 +57,11 @@ async def lifespan(app: FastAPI):
 
         sf_path = find_stockfish()
         if sf_path:
-            ranker = PracticalMoveRanker(model_path=str(ckpt_path), stockfish_path=sf_path, device_str="auto")
-            logger.info("PracticalMoveRanker loaded with Stockfish: %s", sf_path)
+            ranker = PracticalMoveRanker(predictor=predictor, stockfish_path=sf_path)
+            logger.info("PracticalMoveRanker loaded with Stockfish: %s (shared predictor model)", sf_path)
 
-        reviewer = GameReviewer(model_path=str(ckpt_path), stockfish_path=sf_path, device_str="auto")
-        logger.info("GameReviewer loaded successfully.")
+        reviewer = GameReviewer(predictor=predictor, stockfish_path=sf_path)
+        logger.info("GameReviewer loaded successfully (shared predictor model).")
     else:
         logger.warning("Checkpoint %s not found. API running in degraded mode.", ckpt_path)
     yield
@@ -233,6 +238,10 @@ def compare_endpoint(req: CompareRequest):
     if sf_path and not board.is_game_over():
         try:
             engine = chess.engine.SimpleEngine.popen_uci(sf_path)
+            try:
+                engine.configure({"Threads": 1, "Hash": 16})
+            except Exception:
+                pass
             try:
                 info = engine.analyse(board, chess.engine.Limit(depth=req.depth))
                 score = info["score"].white()

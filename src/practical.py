@@ -49,8 +49,13 @@ class PracticalMoveRanker:
         model_path: str = DEFAULT_MODEL_PATH,
         stockfish_path: Optional[str] = None,
         device_str: str = "auto",
+        predictor: Optional[ChessPredictor] = None,
     ):
-        self.predictor = ChessPredictor(model_path=model_path, device_str=device_str)
+        if predictor is not None:
+            self.predictor = predictor
+        else:
+            self.predictor = ChessPredictor(model_path=model_path, device_str=device_str)
+
         resolved_sf = find_stockfish(stockfish_path)
         if not resolved_sf:
             raise FileNotFoundError(
@@ -119,6 +124,10 @@ class PracticalMoveRanker:
 
         results = []
         engine = chess.engine.SimpleEngine.popen_uci(self.stockfish_path)
+        try:
+            engine.configure({"Threads": 1, "Hash": 16})
+        except Exception:
+            pass
 
         try:
             for cand in candidate_predictions:

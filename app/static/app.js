@@ -428,17 +428,21 @@ function renderNotationTerminal() {
 // 6. Fetch Predictions & Renderings
 // ==========================================
 function fetchPredictions() {
-  updateLiveEval();
   if (currentMode === 'compare') {
     fetchHeadToHeadComparison();
   } else if (currentMode === 'practical') {
     fetchPracticalRankings();
+    updateLiveEval();
   } else {
     fetchHumanMovePredictions();
+    updateLiveEval();
   }
 }
 
+let isEvalUpdating = false;
 async function updateLiveEval() {
+  if (isEvalUpdating || game.game_over()) return;
+  isEvalUpdating = true;
   try {
     const res = await fetch('/api/compare', {
       method: 'POST',
@@ -446,7 +450,7 @@ async function updateLiveEval() {
       body: JSON.stringify({
         fen: game.fen(),
         rating: currentRating,
-        depth: 6,
+        depth: 4,
       }),
     });
     if (!res.ok) return;
@@ -456,6 +460,8 @@ async function updateLiveEval() {
     $('#eval-bar-text').text(data.engine_eval);
   } catch (e) {
     // Non-blocking background eval update
+  } finally {
+    isEvalUpdating = false;
   }
 }
 
