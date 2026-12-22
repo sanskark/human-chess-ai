@@ -25,7 +25,6 @@ It combines this neural policy network with **Stockfish** to create a **"Best Pr
 - **🎨 Chessigma-Inspired Web Dashboard:** High-craft, zero-scroll dark dashboard featuring live probability fill bars, rating tuner slider, dynamic SVG move arrows, and zero-dependency Web Audio API sound effects.
 - **⚡ Sub-Millisecond ONNX Export:** Exported `.onnx` binary for instant $<1\text{ms}$ inference.
 - **🤖 Live Lichess Bot Connector:** Connects directly to the official Lichess Bot API (`stream/event`) to play live games against real humans worldwide.
-- **🚀 1-Click Hugging Face Spaces Deployment:** Gradio web app (`app_hf.py`) ready for immediate public hosting.
 
 ---
 
@@ -130,30 +129,8 @@ pytest tests/
 
 ---
 
-## ☁️ Cloud Deployment Options (Free)
+## 🐳 Run with Docker (Local)
 
-### Option A: Deploy on Hugging Face Spaces (Recommended — 100% Free Docker)
-1. Go to [Hugging Face Spaces](https://huggingface.co/spaces) and click **Create new Space**.
-2. Name your space (e.g., `human-chess-ai`), choose **Docker** as the Space SDK, and select **Blank**.
-3. Push your repository to your Hugging Face Space git remote:
-   ```bash
-   git remote add space https://huggingface.co/spaces/<your-hf-username>/human-chess-ai
-   git push space master
-   ```
-4. Hugging Face automatically builds the `Dockerfile`, bundles Stockfish, and provides a live HTTPS link!
-
----
-
-### Option B: Deploy on Render.com (Free Web Service)
-1. Push your repository to GitHub.
-2. Sign up at [Render.com](https://render.com/) and click **New > Web Service**.
-3. Connect your GitHub repository.
-4. Select **Docker** as the runtime.
-5. Click **Create Web Service**. Render builds the container and serves it at `https://your-app.onrender.com`.
-
----
-
-### Option C: Run with Docker Locally
 ```bash
 # Build Docker image
 docker build -t human-chess-ai .
@@ -187,7 +164,7 @@ You can connect this AI to play live rated games against human players on Liches
 ```
 human-chess-ai/
 ├── PROJECT.md               # Master specification, stage checks & decisions log
-├── README.md                # Project documentation & cloud guides
+├── README.md                # Comprehensive project documentation & architecture guide
 ├── requirements.txt         # Core dependencies
 ├── Dockerfile               # Production multi-stage Dockerfile with Stockfish
 ├── docker-compose.yml       # Docker compose deployment recipe
@@ -199,8 +176,6 @@ human-chess-ai/
 │       ├── index.html       # Chessigma-inspired dark dashboard
 │       ├── style.css        # Responsive zero-scroll stylesheet
 │       └── app.js           # Interactive chessboard.js, SVG arrows & Web Audio API
-├── app_hf.py                # Option E: Hugging Face Spaces 1-click Gradio interface
-├── requirements_hf.txt      # Lightweight requirements for free-tier cloud
 ├── src/
 │   ├── filter_games.py      # Stage 1: Streamed Lichess PGN .zst filtering
 │   ├── encoding.py          # Stage 2: 18-plane board tensor & 4168-move encoding

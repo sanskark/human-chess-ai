@@ -11,7 +11,10 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends \
     stockfish \
     curl \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && if [ -f /usr/games/stockfish ]; then ln -s /usr/games/stockfish /usr/local/bin/stockfish; fi
+
+ENV PATH="/usr/games:${PATH}"
 
 # Install Python requirements
 COPY requirements.txt .

@@ -49,17 +49,27 @@ class EvalConfig:
 
 
 def find_stockfish(custom_path: Optional[str] = None) -> Optional[str]:
-    """Find Stockfish executable from custom path, downloads, local dir, or PATH."""
+    """Find Stockfish executable from custom path, Linux/macOS paths, or PATH."""
     candidates = [
         custom_path,
+        shutil.which("stockfish"),
+        "/usr/games/stockfish",        # Debian/Ubuntu apt default location
+        "/usr/bin/stockfish",          # Standard Linux location
+        "/usr/local/bin/stockfish",    # Custom / compiled Linux location
+        "/opt/homebrew/bin/stockfish", # macOS Homebrew location
+        "/usr/local/games/stockfish",
         DEFAULT_STOCKFISH_PATH,
         "stockfish.exe",
         "stockfish",
-        shutil.which("stockfish"),
     ]
     for c in candidates:
-        if c and Path(c).is_file():
-            return str(Path(c).resolve())
+        if c:
+            try:
+                p = Path(c)
+                if p.is_file():
+                    return str(p.resolve())
+            except Exception:
+                continue
     return None
 
 
