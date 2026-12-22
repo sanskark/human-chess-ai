@@ -1,17 +1,19 @@
 /**
  * Chessigma-Inspired Human Move Predictor Controller
+ * Supports both Human Move Likelihood and Stage 8 Practical Move Ranking
  */
 
 let game = new Chess();
 let board = null;
 let currentRating = 1500;
+let currentMode = 'human'; // 'human' or 'practical'
 let currentPredictions = [];
 
 $(document).ready(function () {
   initChessboard();
   initTelemetry();
   bindEventHandlers();
-  fetchMovePredictions();
+  fetchPredictions();
 });
 
 // Initialize interactive chessboard
@@ -50,7 +52,7 @@ function handleDrop(source, target) {
   if (move === null) return 'snapback';
 
   syncInterface();
-  fetchMovePredictions();
+  fetchPredictions();
 }
 
 function handleSnapEnd() {
@@ -112,8 +114,17 @@ function renderNotationTerminal() {
   container.scrollTop = container.scrollHeight;
 }
 
-// Fetch live human predictions from FastAPI
-async function fetchMovePredictions() {
+// Main fetch dispatcher
+function fetchPredictions() {
+  if (currentMode === 'practical') {
+    fetchPracticalRankings();
+  } else {
+    fetchHumanMovePredictions();
+  }
+}
+
+// Mode 1: Fetch live human likelihood predictions
+async function fetchHumanMovePredictions() {
   if (game.game_over()) {
     $('#predictions-stack').html(
       '<div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Game Over — No legal moves</div>'
@@ -133,26 +144,74 @@ async function fetchMovePredictions() {
       }),
     });
 
-    if (!response.ok) {
-      throw new Error(`Inference endpoint returned HTTP ${response.status}`);
-    }
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
     const data = await response.json();
     const duration = Math.round(performance.now() - startTime);
-    $('#inference-latency').text(`${duration}ms latency`);
+    $('#inference-latency').text(`${duration}ms neural latency`);
 
     currentPredictions = data.moves;
-    renderPredictionsCards(data.moves);
+    renderHumanPredictionsCards(data.moves);
   } catch (err) {
-    console.error('Inference error:', err);
+    console.error('Human prediction error:', err);
     $('#predictions-stack').html(
-      '<div style="text-align: center; color: var(--accent-amber); padding: 1.5rem;">Inference engine reconnecting...</div>'
+      '<div style="text-align: center; color: var(--accent-amber); padding: 1.5rem;">Connecting to model...</div>'
     );
   }
 }
 
-// Render interactive move prediction cards
-function renderPredictionsCards(moves) {
+// Mode 2: Fetch Stage 8 Practical Move Rankings (Stockfish + Human)
+async function fetchPracticalRankings() {
+  if (game.game_over()) {
+    $('#predictions-stack').html(
+      '<div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Game Over</div>'
+    );
+    return;
+  }
+
+  $('#predictions-stack').html(
+    '<div style="text-align: center; color: var(--accent-cyan); padding: 1.5rem;">Analyzing opponent psychology with Stockfish...</div>'
+  );
+
+  const startTime = performance.now();
+  try {
+    const response = await fetch('/api/practical', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        fen: game.fen(),
+        rating: currentRating,
+        top_candidates: 3,
+        replies: 3,
+        depth: 6,
+      }),
+    });
+
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+    const data = await response.json();
+    const duration = Math.round(performance.now() - startTime);
+    $('#inference-latency').text(`${duration}ms (Stockfish + Human)`);
+
+    currentPredictions = data.results.map(r => ({
+      rank: r.rank,
+      uci: r.move_uci,
+      san: r.move_san,
+      probability: r.human_probability,
+      pct: r.human_pct,
+    }));
+
+    renderPracticalCards(data.results);
+  } catch (err) {
+    console.error('Practical ranking error:', err);
+    $('#predictions-stack').html(
+      '<div style="text-align: center; color: var(--accent-rose); padding: 1.5rem;">Stockfish practical analysis unavailable. Make sure Stockfish is configured.</div>'
+    );
+  }
+}
+
+// Render Mode 1: Human Likely Move Cards
+function renderHumanPredictionsCards(moves) {
   if (!moves || moves.length === 0) {
     $('#predictions-stack').html(
       '<div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">No legal moves available</div>'
@@ -179,8 +238,61 @@ function renderPredictionsCards(moves) {
   });
 
   $('#predictions-stack').html(html);
+  bindCardClick();
+}
 
-  // Click card to execute move
+// Render Mode 2: Stage 8 Practical Move Cards
+function renderPracticalCards(results) {
+  if (!results || results.length === 0) {
+    $('#predictions-stack').html(
+      '<div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">No legal moves</div>'
+    );
+    return;
+  }
+
+  let html = '';
+  results.forEach((r) => {
+    const isPrimary = r.rank === 1 ? 'primary-choice' : '';
+    const evalStr = (r.expected_eval_cp / 100).toFixed(2);
+    const evalSign = r.expected_eval_cp > 0 ? `+${evalStr}` : evalStr;
+    const winRate = r.expected_win_pct.toFixed(0);
+
+    let replyHtml = '';
+    if (r.opponent_replies && r.opponent_replies.length > 0) {
+      const topRep = r.opponent_replies[0];
+      replyHtml = `
+        <div class="reply-preview-subtext">
+          Opponent: <b style="color: #ffffff;">${topRep.san}</b> (${topRep.pct}) → eval: ${topRep.eval_str}
+        </div>
+      `;
+    }
+
+    html += `
+      <div class="prediction-item ${isPrimary}" data-uci="${r.move_uci}" title="Click to play ${r.move_san}">
+        <div class="prediction-fill-layer" style="width: ${winRate}%;"></div>
+        <div style="position: relative; z-index: 2; width: 100%;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div class="prediction-content">
+              <span class="rank-ordinal">#${r.rank}</span>
+              <span class="move-glyph">${r.move_san}</span>
+              <span class="uci-technical-tag">${r.human_pct} human</span>
+            </div>
+            <div style="display: flex; gap: 0.5rem; align-items: center;">
+              <span style="font-size: 0.8rem; font-family: var(--font-mono); color: var(--accent-emerald);">Win ${winRate}%</span>
+              <div class="probability-pill">${evalSign}</div>
+            </div>
+          </div>
+          ${replyHtml}
+        </div>
+      </div>
+    `;
+  });
+
+  $('#predictions-stack').html(html);
+  bindCardClick();
+}
+
+function bindCardClick() {
   $('.prediction-item').on('click', function () {
     const uci = $(this).data('uci');
     executeUciMove(uci);
@@ -202,7 +314,7 @@ function executeUciMove(uci) {
   if (move !== null) {
     board.position(game.fen());
     syncInterface();
-    fetchMovePredictions();
+    fetchPredictions();
   }
 }
 
@@ -223,14 +335,14 @@ function bindEventHandlers() {
     game.undo();
     board.position(game.fen());
     syncInterface();
-    fetchMovePredictions();
+    fetchPredictions();
   });
 
   $('#btn-reset').on('click', () => {
     game.reset();
     board.position('start');
     syncInterface();
-    fetchMovePredictions();
+    fetchPredictions();
   });
 
   $('#btn-play-top').on('click', () => {
@@ -239,20 +351,35 @@ function bindEventHandlers() {
     }
   });
 
+  // Mode Toggle Handlers
+  $('#btn-mode-human').on('click', function () {
+    currentMode = 'human';
+    $('.mode-pill').removeClass('active');
+    $(this).addClass('active');
+    fetchPredictions();
+  });
+
+  $('#btn-mode-practical').on('click', function () {
+    currentMode = 'practical';
+    $('.mode-pill').removeClass('active');
+    $(this).addClass('active');
+    fetchPredictions();
+  });
+
   $('#elo-slider').on('input', function () {
     currentRating = parseInt($(this).val(), 10);
     $('#elo-display').text(currentRating);
     $('#persona-tag').text(`${getRatingTierLabel(currentRating)} (${currentRating})`);
   });
 
-  $('#elo-slider').on('change', () => fetchMovePredictions());
+  $('#elo-slider').on('change', () => fetchPredictions());
 
   $('#btn-load-fen').on('click', () => {
     const fen = $('#fen-input').val().trim();
     if (game.load(fen)) {
       board.position(game.fen());
       syncInterface();
-      fetchMovePredictions();
+      fetchPredictions();
     } else {
       alert('Invalid FEN position string!');
     }
@@ -271,7 +398,7 @@ function bindEventHandlers() {
     game.reset();
     board.position('start');
     syncInterface();
-    fetchMovePredictions();
+    fetchPredictions();
   });
 }
 
@@ -282,7 +409,8 @@ async function initTelemetry() {
     const data = await res.json();
     if (data.status === 'healthy') {
       const dev = data.device.toUpperCase();
-      $('#telemetry-label').text(`Neural Engine Active (${dev})`);
+      const sf = data.stockfish_loaded ? ' + Stockfish' : '';
+      $('#telemetry-label').text(`Neural Engine Active (${dev}${sf})`);
     } else {
       $('#telemetry-label').text('Engine Degraded');
     }

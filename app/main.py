@@ -5,6 +5,7 @@ and hosts the interactive web chessboard.
 """
 
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 import logging
 from pathlib import Path
 import sys
@@ -21,23 +22,31 @@ project_root = str(Path(__file__).resolve().parent.parent)
 if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
+from src.evaluate import find_stockfish
 from src.predict import ChessPredictor
+from src.practical import PracticalMoveRanker, PracticalMoveResult
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
 
-# Global predictor singleton
+# Global predictor and practical ranker singletons
 predictor: Optional[ChessPredictor] = None
+ranker: Optional[PracticalMoveRanker] = None
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global predictor
+    global predictor, ranker
     ckpt_path = Path("checkpoints/best_model.pt")
     if ckpt_path.is_file():
         logger.info("Loading ChessPredictor from %s...", ckpt_path)
         predictor = ChessPredictor(model_path=str(ckpt_path), device_str="auto")
         logger.info("ChessPredictor loaded successfully on %s", predictor.device)
+
+        sf_path = find_stockfish()
+        if sf_path:
+            ranker = PracticalMoveRanker(model_path=str(ckpt_path), stockfish_path=sf_path, device_str="auto")
+            logger.info("PracticalMoveRanker loaded with Stockfish: %s", sf_path)
     else:
         logger.warning("Checkpoint %s not found. API running in degraded mode.", ckpt_path)
     yield
@@ -83,6 +92,14 @@ class PredictResponse(BaseModel):
     moves: List[MovePrediction]
 
 
+class PracticalRequest(BaseModel):
+    fen: str = Field(default=chess.STARTING_FEN, description="Board position in FEN format")
+    rating: float = Field(default=1500.0, ge=800, le=2800, description="Player Elo rating")
+    top_candidates: int = Field(default=3, ge=1, le=10, description="Number of candidate human moves to evaluate")
+    replies: int = Field(default=3, ge=1, le=10, description="Number of opponent replies to sample per move")
+    depth: int = Field(default=6, ge=1, le=12, description="Stockfish search depth")
+
+
 @app.get("/api/health")
 def health_check():
     """Health status and device telemetry."""
@@ -91,6 +108,7 @@ def health_check():
         "status": "healthy" if predictor else "no_model",
         "device": device,
         "model_loaded": predictor is not None,
+        "stockfish_loaded": ranker is not None,
     }
 
 
@@ -124,6 +142,34 @@ def predict_endpoint(req: PredictRequest):
         is_check=is_check,
         moves=preds,
     )
+
+
+@app.post("/api/practical")
+def practical_endpoint(req: PracticalRequest):
+    """Rank moves by expected outcome using human model + Stockfish."""
+    global ranker
+    if ranker is None:
+        raise HTTPException(status_code=503, detail="Practical ranker (Stockfish) is not loaded.")
+
+    try:
+        board = chess.Board(req.fen)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=f"Invalid FEN string: {e}")
+
+    results = ranker.rank_moves(
+        board,
+        rating=req.rating,
+        top_candidates=req.top_candidates,
+        opponent_replies_count=req.replies,
+        depth=req.depth,
+    )
+
+    return {
+        "fen": board.fen(),
+        "turn": "white" if board.turn == chess.WHITE else "black",
+        "rating": req.rating,
+        "results": [asdict(r) for r in results],
+    }
 
 
 # Mount static assets and index.html

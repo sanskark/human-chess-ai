@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Chessigma AI — Human Chess Move Predictor</title>
+  <title>HumanChess AI - Human Chess Move Predictor</title>
 
   <!-- Typography: Plus Jakarta Sans & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -22,7 +22,7 @@
   <header class="app-header">
     <div class="brand-wrapper">
       <div class="brand-icon-box">♞</div>
-      <div class="brand-name">Chessigma AI</div>
+      <div class="brand-name">HumanChess AI</div>
       <div class="brand-model-tag">ResNet Policy</div>
     </div>
     <div class="header-status-box" id="status-box">
@@ -101,9 +101,20 @@
       <!-- Human Move Prediction Stream -->
       <div class="hud-panel">
         <div class="hud-header">
-          <span class="hud-title">Predicted Human Moves</span>
+          <span class="hud-title" id="hud-main-title">Predicted Moves</span>
           <span class="hud-subtext" id="inference-latency">Live Model Stream</span>
         </div>
+
+        <!-- Mode Toggle: Human Likelihood vs Practical Expected Value -->
+        <div class="hud-mode-toggle">
+          <button class="mode-pill active" id="btn-mode-human">
+            🧠 Human Likelihood
+          </button>
+          <button class="mode-pill" id="btn-mode-practical">
+            ⚔️ Practical Ranker (Stockfish)
+          </button>
+        </div>
+
         <div class="predictions-stack" id="predictions-stack">
           <!-- Dynamically populated predictions -->
           <div style="text-align: center; color: var(--text-muted); padding: 2rem;">

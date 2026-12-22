@@ -113,3 +113,4 @@ chess-human/
 - Stage 5: Implemented ResNet policy net with 6 residual blocks, 64 channels, constant rating plane injection, and streaming batch iterator over individual 50k shards.
 - Stage 6: Implemented inference pipeline with legal move masking and softmax renormalization, mirroring Black positions so prediction is color-invariant.
 - Stage 7: Built a FastAPI backend with model singleton and a Chessigma-inspired dark web interface with live probability bars, rating slider, and interactive chessboard.
+- Stage 8: Implemented Best Practical Move ranker combining human model probabilities with Stockfish evaluations to rank candidate moves by psychological expected value E[V].
