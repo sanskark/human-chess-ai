@@ -283,15 +283,20 @@ function initChessboard() {
     onDragStart: handleDragStart,
     onDrop: handleDrop,
     onSnapEnd: handleSnapEnd,
+    snapbackSpeed: 0, // Zero animation delay: piece will not visually jump or move in place on click
+    snapSpeed: 100,
     pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png',
   };
   board = Chessboard('board', config);
 
-  // Click-to-Move: Listen on squares and pieces
-  $('#board').on('click', '.square-55d63', function (e) {
+  // Click-to-Move: Listen on squares (captures empty squares and touch taps)
+  $('#board').on('pointerdown click', '.square-55d63', function (e) {
     const sq = $(this).attr('data-square') || $(this).data('square');
     if (sq) {
-      handleSquareClick(sq);
+      // If a piece is already selected, handle tap on target square
+      if (selectedSquare) {
+        handleSquareClick(sq);
+      }
     }
   });
 
@@ -308,8 +313,13 @@ function initChessboard() {
 }
 
 function handleDragStart(source, piece) {
-  clearSelection();
   if (game.game_over()) return false;
+
+  // If a piece is already selected, and user clicks an opponent's piece to capture it
+  if (selectedSquare && legalDests.some((m) => m.to === source)) {
+    handleSquareClick(source);
+    return false; // Execute capture immediately without dragging opponent piece
+  }
 
   // In Sparring mode, only allow human player to move their side
   if (gameMode === 'play-white' && game.turn() !== 'w') return false;
@@ -322,9 +332,26 @@ function handleDragStart(source, piece) {
   ) {
     return false;
   }
+
+  // Align dragged piece exactly over the square so piece doesn't jump on click
+  setTimeout(() => {
+    const $sq = $(`.square-${source}`);
+    if ($sq.length) {
+      const offset = $sq.offset();
+      $('body > .piece-417db').offset(offset);
+    }
+  }, 0);
 }
 
 function handleDrop(source, target) {
+  // If dropped on the same square (or clicked without dragging):
+  // Treat as click-to-select!
+  if (source === target || target === 'offboard') {
+    handleSquareClick(source);
+    return 'snapback';
+  }
+
+  // Otherwise, user dragged the piece to another square
   clearSelection();
   const isCapture = game.get(target) !== null;
   const move = game.move({
@@ -333,7 +360,13 @@ function handleDrop(source, target) {
     promotion: 'q',
   });
 
-  if (move === null) return 'snapback';
+  if (move === null) {
+    // If drag was illegal, check if target square was clicked as part of click-to-move
+    if (selectedSquare && handleSquareClick(target)) {
+      return;
+    }
+    return 'snapback';
+  }
 
   // Play appropriate sound
   if (game.in_check()) {
