@@ -11,11 +11,13 @@
 let game = new Chess();
 let board = null;
 let currentRating = 1500;
-let currentMode = 'human';       // 'human' or 'practical'
+let currentMode = 'human';       // 'human', 'practical', or 'compare'
 let gameMode = 'analysis';       // 'analysis', 'play-white', 'play-black'
 let soundEnabled = true;
 let currentPredictions = [];
 let audioCtx = null;
+let selectedSquare = null;
+let legalDests = [];
 
 $(document).ready(function () {
   initChessboard();
@@ -206,8 +208,74 @@ function clearSquareHighlights() {
 }
 
 // ==========================================
-// 3. Chessboard Setup & Drag Events
+// 3. Chessboard Setup, Click-to-Move & Drag
 // ==========================================
+function clearSelection() {
+  selectedSquare = null;
+  legalDests = [];
+  $('.square-55d63').removeClass('selected-square');
+  $('.legal-dest-indicator').remove();
+}
+
+function selectSquare(sq) {
+  clearSelection();
+  selectedSquare = sq;
+  $(`.square-${sq}`).addClass('selected-square');
+
+  const moves = game.moves({ square: sq, verbose: true });
+  legalDests = moves;
+
+  moves.forEach((m) => {
+    const isCapture = m.captured || game.get(m.to) !== null;
+    const targetEl = $(`.square-${m.to}`);
+    if (isCapture) {
+      targetEl.append('<div class="legal-dest-indicator legal-dest-capture"></div>');
+    } else {
+      targetEl.append('<div class="legal-dest-indicator legal-dest-dot"></div>');
+    }
+  });
+}
+
+function handleSquareClick(sq) {
+  if (!isHumanTurn() || game.game_over()) return;
+
+  // Case A: A piece is already selected
+  if (selectedSquare !== null) {
+    // 1. Tapping the same square deselects
+    if (sq === selectedSquare) {
+      clearSelection();
+      return;
+    }
+
+    // 2. Tapping a legal destination square executes the move
+    const targetMove = legalDests.find((m) => m.to === sq);
+    if (targetMove) {
+      const from = selectedSquare;
+      const promo = targetMove.promotion || 'q';
+      clearSelection();
+      executeMove(from + sq + (promo !== 'q' ? promo : ''));
+      return;
+    }
+
+    // 3. Tapping another friendly piece switches selection
+    const pieceOnSq = game.get(sq);
+    if (pieceOnSq && pieceOnSq.color === game.turn()) {
+      selectSquare(sq);
+      return;
+    }
+
+    // 4. Tapping any invalid square deselects
+    clearSelection();
+    return;
+  }
+
+  // Case B: No piece selected yet — check if tapped square has active player's piece
+  const pieceOnSq = game.get(sq);
+  if (pieceOnSq && pieceOnSq.color === game.turn()) {
+    selectSquare(sq);
+  }
+}
+
 function initChessboard() {
   const config = {
     draggable: true,
@@ -218,6 +286,14 @@ function initChessboard() {
     pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png',
   };
   board = Chessboard('board', config);
+
+  // Click-to-Move: Listen on squares and pieces
+  $('#board').on('click', '.square-55d63', function (e) {
+    const sq = $(this).attr('data-square') || $(this).data('square');
+    if (sq) {
+      handleSquareClick(sq);
+    }
+  });
 
   $(window).on('resize orientationchange', function () {
     clearTimeout(window.__resizeTimer);
@@ -232,6 +308,7 @@ function initChessboard() {
 }
 
 function handleDragStart(source, piece) {
+  clearSelection();
   if (game.game_over()) return false;
 
   // In Sparring mode, only allow human player to move their side
@@ -248,6 +325,7 @@ function handleDragStart(source, piece) {
 }
 
 function handleDrop(source, target) {
+  clearSelection();
   const isCapture = game.get(target) !== null;
   const move = game.move({
     from: source,
@@ -379,8 +457,9 @@ function syncInterface() {
   }
   $('#board-alert').text(alertText);
 
-  // FEN bar
-  $('#fen-input').val(game.fen());
+  // Sync FEN & PGN inputs
+  $('#share-fen-input').val(game.fen());
+  $('#share-pgn-input').val(game.pgn());
 
   // Game notation log
   renderNotationTerminal();
@@ -397,11 +476,11 @@ function hideGameOverModal() {
   $('#game-over-modal').addClass('hidden');
 }
 
-// Render clean notation log in pairs
+// Render clean notation log in pairs (horizontal ribbon)
 function renderNotationTerminal() {
   const history = game.history();
   if (history.length === 0) {
-    $('#history-terminal').html('<span style="color: var(--text-muted);">Moves will appear here as played...</span>');
+    $('#history-terminal').html('<span class="history-placeholder">Moves will appear here as played...</span>');
     return;
   }
 
@@ -411,17 +490,19 @@ function renderNotationTerminal() {
     const whiteMove = history[i];
     const blackMove = history[i + 1] || '';
     html += `
-      <span style="display: inline-block; margin-right: 0.85rem;">
-        <span class="history-turn-number">${moveNum}.</span>
-        <span class="history-san-move">${whiteMove}</span>
-        ${blackMove ? `<span style="color: var(--text-dim);">${blackMove}</span>` : ''}
+      <span class="ribbon-pair">
+        <span class="ribbon-num">${moveNum}.</span>
+        <span class="ribbon-move">${whiteMove}</span>
+        ${blackMove ? `<span class="ribbon-move ribbon-black">${blackMove}</span>` : ''}
       </span>
     `;
   }
   $('#history-terminal').html(html);
 
   const container = document.getElementById('history-terminal');
-  container.scrollTop = container.scrollHeight;
+  if (container) {
+    container.scrollLeft = container.scrollWidth;
+  }
 }
 
 // ==========================================
@@ -794,16 +875,25 @@ function getRatingTierLabel(rating) {
   return 'Tournament Master';
 }
 
+function updateRating(elo) {
+  currentRating = elo;
+  $('#elo-display').text(elo);
+  $('#rating-badge-label').text(`${elo} Elo`);
+  $('#persona-tag').text(`${getRatingTierLabel(elo)} (${elo})`);
+}
+
 // ==========================================
 // 7. Event Handlers
 // ==========================================
 function bindEventHandlers() {
   $('#btn-flip').on('click', () => {
     board.flip();
+    clearSelection();
     redrawPrimaryArrow();
   });
 
   $('#btn-undo').on('click', () => {
+    clearSelection();
     game.undo();
     if (gameMode !== 'analysis') game.undo(); // Undo user + AI move
     board.position(game.fen());
@@ -851,6 +941,79 @@ function bindEventHandlers() {
     fetchPredictions();
   });
 
+  // Rating Modal Handlers
+  $('#btn-rating-selector').on('click', () => {
+    $('#rating-modal').removeClass('hidden');
+  });
+
+  $('#btn-close-rating, #btn-confirm-rating').on('click', () => {
+    $('#rating-modal').addClass('hidden');
+    fetchPredictions();
+  });
+
+  $('.preset-pill').on('click', function () {
+    const elo = parseInt($(this).data('elo'), 10);
+    $('.preset-pill').removeClass('active');
+    $(this).addClass('active');
+    updateRating(elo);
+    $('#elo-slider').val(elo);
+    fetchPredictions();
+  });
+
+  $('#elo-slider').on('input', function () {
+    const elo = parseInt($(this).val(), 10);
+    $('.preset-pill').removeClass('active');
+    $(`.preset-pill[data-elo="${elo}"]`).addClass('active');
+    updateRating(elo);
+  });
+
+  $('#elo-slider').on('change', () => fetchPredictions());
+
+  // Share / FEN / PGN Modal Handlers
+  $('#btn-open-share').on('click', () => {
+    $('#share-fen-input').val(game.fen());
+    $('#share-pgn-input').val(game.pgn() || '1. ...');
+    $('#load-fen-input').val('');
+    $('#share-fen-modal').removeClass('hidden');
+  });
+
+  $('#btn-close-share').on('click', () => {
+    $('#share-fen-modal').addClass('hidden');
+  });
+
+  $('#btn-copy-fen').on('click', function () {
+    navigator.clipboard.writeText(game.fen()).then(() => {
+      const btn = $(this);
+      const orig = btn.text();
+      btn.text('✓ Copied!');
+      setTimeout(() => btn.text(orig), 1400);
+    });
+  });
+
+  $('#btn-copy-pgn').on('click', function () {
+    const pgnText = game.pgn() || game.fen();
+    navigator.clipboard.writeText(pgnText).then(() => {
+      const btn = $(this);
+      const orig = btn.text();
+      btn.text('✓ Copied!');
+      setTimeout(() => btn.text(orig), 1400);
+    });
+  });
+
+  $('#btn-load-fen').on('click', () => {
+    const fen = $('#load-fen-input').val().trim();
+    if (game.load(fen)) {
+      board.position(game.fen());
+      clearSelection();
+      clearSquareHighlights();
+      $('#share-fen-modal').addClass('hidden');
+      syncInterface();
+      fetchPredictions();
+    } else {
+      alert('Invalid FEN position string!');
+    }
+  });
+
   // Opening Traps Modal Handlers
   $('#btn-open-traps').on('click', () => {
     loadOpeningTraps();
@@ -878,37 +1041,7 @@ function bindEventHandlers() {
     }
   });
 
-  // Elo Slider
-  $('#elo-slider').on('input', function () {
-    currentRating = parseInt($(this).val(), 10);
-    $('#elo-display').text(currentRating);
-    $('#persona-tag').text(`${getRatingTierLabel(currentRating)} (${currentRating})`);
-  });
-
-  $('#elo-slider').on('change', () => fetchPredictions());
-
-  // FEN bar
-  $('#btn-load-fen').on('click', () => {
-    const fen = $('#fen-input').val().trim();
-    if (game.load(fen)) {
-      board.position(game.fen());
-      clearSquareHighlights();
-      syncInterface();
-      fetchPredictions();
-    } else {
-      alert('Invalid FEN position string!');
-    }
-  });
-
-  $('#btn-copy-fen').on('click', function () {
-    navigator.clipboard.writeText(game.fen()).then(() => {
-      const btn = $(this);
-      const original = btn.text();
-      btn.text('✓ Copied!');
-      setTimeout(() => btn.text(original), 1400);
-    });
-  });
-
+  // Clear move history
   $('#btn-clear-history').on('click', () => resetGame());
 
   // Game Over Modal Rematch
@@ -916,9 +1049,17 @@ function bindEventHandlers() {
     hideGameOverModal();
     resetGame();
   });
+
+  // Modal Backdrop Click Dismissal
+  $('.modal-overlay').on('click', function (e) {
+    if (e.target === this) {
+      $(this).addClass('hidden');
+    }
+  });
 }
 
 function resetGame() {
+  clearSelection();
   game.reset();
   board.position('start');
   clearSquareHighlights();

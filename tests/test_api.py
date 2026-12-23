@@ -110,6 +110,52 @@ class TestDirectEndpoints:
         assert "danger_level" in res[0]
 
 
+class TestFrontendAssets:
+    """Tests verifying frontend HTML, CSS, and JS structure for mobile and click-to-move support."""
+
+    def test_index_html_structure(self):
+        index_path = Path("app/static/index.html")
+        assert index_path.is_file(), "index.html must exist"
+        html = index_path.read_text(encoding="utf-8")
+
+        # Core chessboard & analysis containers
+        assert 'id="board"' in html
+        assert 'id="eval-bar-wrapper"' in html
+        assert 'id="predictions-stack"' in html
+
+        # Clean mobile-first decluttered components
+        assert 'id="rating-badge"' in html or 'id="btn-rating-selector"' in html
+        assert 'id="share-fen-modal"' in html or 'id="btn-open-share"' in html
+
+        # Cluttered permanent FEN console row should be replaced by modal
+        assert 'class="fen-console-row"' not in html
+
+    def test_style_css_rules(self):
+        css_path = Path("app/static/style.css")
+        assert css_path.is_file(), "style.css must exist"
+        css = css_path.read_text(encoding="utf-8")
+
+        # Click-to-move indicator styles
+        assert ".selected-square" in css
+        assert ".legal-dest-indicator" in css
+        assert ".legal-dest-dot" in css
+        assert ".legal-dest-capture" in css
+
+        # Touch action and mobile media queries
+        assert "touch-action" in css
+        assert "@media" in css
+
+    def test_app_js_dual_movement_engine(self):
+        js_path = Path("app/static/app.js")
+        assert js_path.is_file(), "app.js must exist"
+        js = js_path.read_text(encoding="utf-8")
+
+        # Dual move functions
+        assert "handleSquareClick" in js
+        assert "clearSelection" in js
+        assert "selectSquare" in js or "showLegalMoveIndicators" in js
+
+
 
 @pytest.mark.skipif(not HAS_TESTCLIENT, reason="httpx not installed for TestClient")
 class TestHTTPClientEndpoints:

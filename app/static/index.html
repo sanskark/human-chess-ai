@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>HumanChess AI - Human Chess Move Predictor</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>HumanChess AI — Human Move Predictor & Analysis</title>
 
   <!-- Typography: Plus Jakarta Sans & JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,211 +18,278 @@
 </head>
 <body>
 
-  <!-- Top Navigation Bar -->
+  <!-- Top Minimal Header -->
   <header class="app-header">
     <div class="brand-wrapper">
       <div class="brand-icon-box">♞</div>
-      <div class="brand-name">HumanChess AI</div>
-      <div class="brand-model-tag">ResNet Policy</div>
+      <div class="brand-name">HumanChess<span class="brand-accent">AI</span></div>
+      <div class="brand-model-tag">Maia-1500 Policy</div>
     </div>
-    <div style="display: flex; gap: 0.65rem; align-items: center;">
-      <button class="tool-btn btn-compact tool-btn-primary" id="btn-open-review" title="Import and Analyze PGN Game">
-        📋 Review PGN
+
+    <!-- Header Actions Toolbar -->
+    <div class="header-actions">
+      <!-- Quick Elo Selector Badge -->
+      <button class="header-rating-badge" id="btn-rating-selector" title="Change Target Player Rating (Currently 1500 Elo)">
+        <span class="rating-icon">🎯</span>
+        <span id="rating-badge-label">1500 Elo</span>
+        <span class="rating-caret">▾</span>
       </button>
-      <div class="header-status-box" id="status-box">
-        <div class="status-dot"></div>
-        <span id="telemetry-label">Connecting to Neural Engine...</span>
-      </div>
+
+      <!-- Utility Icon Buttons -->
+      <button class="icon-tool-btn" id="btn-open-share" title="Share, Copy, or Load FEN / PGN">📋</button>
+      <button class="icon-tool-btn" id="btn-open-traps" title="Opening Traps & Blunder Heatmap">🪤</button>
+      <button class="icon-tool-btn" id="btn-open-review" title="Review PGN Game">🔍</button>
+      <button class="icon-tool-btn" id="btn-sound-toggle" title="Toggle Tactile Audio">🔊</button>
     </div>
   </header>
 
-  <!-- Workspace Layout -->
+  <!-- Main Analysis Workspace -->
   <main class="app-workspace">
 
-    <!-- Left Column: Tactical Board Console -->
+    <!-- Left Column: Tactical Chessboard Console -->
     <section class="board-console">
       <div class="board-card">
-        <div class="board-meta-bar">
+
+        <!-- Top Status Ribbon -->
+        <div class="board-status-ribbon">
           <div class="turn-badge turn-white" id="turn-badge">
             <div class="turn-color-indicator"></div>
             <span id="turn-label">White to Move</span>
           </div>
+
+          <!-- Mode Selector Tabs (Analysis vs Play) -->
+          <div class="game-mode-bar">
+            <button class="mode-tab active" data-game-mode="analysis" id="tab-analysis" title="Free Analysis Mode">
+              Analysis
+            </button>
+            <button class="mode-tab" data-game-mode="play-white" id="tab-play-white" title="Play White vs AI">
+              Play White
+            </button>
+            <button class="mode-tab" data-game-mode="play-black" id="tab-play-black" title="Play Black vs AI">
+              Play Black
+            </button>
+          </div>
+
           <div class="board-state-alert" id="board-alert"></div>
         </div>
 
-        <!-- Sparring / Analysis Mode Switcher -->
-        <div class="game-mode-bar">
-          <button class="mode-tab active" data-game-mode="analysis" id="tab-analysis" title="Analyze any position">
-            🔍 Analysis
-          </button>
-          <button class="mode-tab" data-game-mode="play-white" id="tab-play-white" title="Play as White vs Human-1500 AI">
-            ♔ Play White
-          </button>
-          <button class="mode-tab" data-game-mode="play-black" id="tab-play-black" title="Play as Black vs Human-1500 AI">
-            ♚ Play Black
-          </button>
-          <button class="mode-tab" id="btn-open-traps" title="Explore classic human traps and blunder heatmaps">
-            🪤 Opening Traps
-          </button>
-        </div>
-
-        <!-- Chessboard Row with Vertical Eval Bar & SVG Arrows Overlay -->
+        <!-- Chessboard Container Row with Integrated Live Centipawn Eval Bar -->
         <div class="board-container-row">
-          <div class="eval-bar-wrapper" id="eval-bar-wrapper" title="Position Advantage">
+          <!-- Eval Bar -->
+          <div class="eval-bar-wrapper" id="eval-bar-wrapper" title="Position Heuristic Advantage">
             <div class="eval-bar-fill" id="eval-bar-fill"></div>
             <span class="eval-bar-text" id="eval-bar-text">+0.0</span>
           </div>
 
+          <!-- Board Canvas & Dynamic Arrow Overlay -->
           <div id="board-wrapper">
             <div id="board"></div>
             <svg id="board-arrows-svg" viewBox="0 0 800 800" xmlns="http://www.w3.org/2000/svg">
-              <!-- Professional SVG chess arrows rendered dynamically -->
+              <!-- Professional SVG chess move arrows -->
             </svg>
           </div>
         </div>
 
-        <!-- Controls Toolbar -->
-        <div class="toolbar-grid">
+        <!-- Essential Primary Controls Bar (Flip, Undo, New, Play Best) -->
+        <div class="board-actions-bar">
           <button class="tool-btn" id="btn-flip" title="Flip Board Orientation">
-            🔄 Flip
+            <span class="btn-icon">🔄</span> Flip
           </button>
           <button class="tool-btn" id="btn-undo" title="Revert Last Move">
-            ⬅ Undo
+            <span class="btn-icon">⬅</span> Undo
           </button>
-          <button class="tool-btn" id="btn-reset" title="Reset Board to Starting Position">
-            ⏪ Reset
+          <button class="tool-btn" id="btn-reset" title="Start New Game / Reset Board">
+            <span class="btn-icon">⏪</span> New
           </button>
           <button class="tool-btn tool-btn-primary" id="btn-play-top" title="Play Highest Probability Human Move">
-            ⚡ Play #1
+            <span class="btn-icon">⚡</span> Play #1
           </button>
         </div>
 
-        <!-- FEN Utility Console -->
-        <div class="fen-console-row">
-          <input type="text" id="fen-input" class="fen-input-field" placeholder="Paste FEN position..." spellcheck="false">
-          <button class="tool-btn btn-compact" id="btn-load-fen">Load</button>
-          <button class="tool-btn btn-compact" id="btn-copy-fen" title="Copy Current FEN">📋 Copy</button>
-          <button class="tool-btn btn-compact" id="btn-sound-toggle" title="Toggle Tactile Audio">🔊</button>
-        </div>
       </div>
     </section>
 
-    <!-- Right Column: Human Intelligence Hub -->
+    <!-- Right Column: Human Intelligence Analysis Hub -->
     <section class="analysis-column">
 
-      <!-- Rating Persona Tuner -->
-      <div class="hud-panel">
-        <div class="hud-header">
-          <span class="hud-title">Target Rating Profile</span>
-          <span class="persona-tag" id="persona-tag">Intermediate Club (1500)</span>
-        </div>
-        <div class="rating-readout-row">
-          <span style="font-size: 0.85rem; color: var(--text-dim);">Player Elo:</span>
-          <span class="elo-huge-number" id="elo-display">1500</span>
-        </div>
-        <div class="slider-track-wrap">
-          <input type="range" min="1100" max="2000" step="25" value="1500" class="elo-slider" id="elo-slider">
-          <div class="slider-scale-labels">
-            <span>1100 (Novice)</span>
-            <span>1500 (Club Standard)</span>
-            <span>2000 (Expert)</span>
+      <!-- Human Move Prediction Stream Card -->
+      <div class="analysis-panel predictions-panel">
+        <div class="panel-header">
+          <div class="panel-header-left">
+            <span class="panel-title" id="hud-main-title">Candidate Moves</span>
+            <span class="engine-status-tag" id="inference-latency">Neural Stream</span>
+          </div>
+          <div class="header-status-dot-wrap" title="Neural Inference Status">
+            <div class="status-dot"></div>
+            <span id="telemetry-label">Active</span>
           </div>
         </div>
-      </div>
 
-      <!-- Human Move Prediction Stream -->
-      <div class="hud-panel hud-panel-predictions">
-        <div class="hud-header">
-          <span class="hud-title" id="hud-main-title">Predicted Moves</span>
-          <span class="hud-subtext" id="inference-latency">Live Model Stream</span>
-        </div>
-
-        <!-- Mode Toggle: Human Likelihood vs Practical Expected Value vs Head-to-Head -->
-        <div class="hud-mode-toggle">
-          <button class="mode-pill active" id="btn-mode-human">
-            🧠 Human
+        <!-- Mode Toggle Pills: Human / Practical / Head-to-Head -->
+        <div class="analysis-mode-pills">
+          <button class="mode-pill active" id="btn-mode-human" title="Raw Human Move Likelihood">
+            🧠 Human AI
           </button>
-          <button class="mode-pill" id="btn-mode-practical">
+          <button class="mode-pill" id="btn-mode-practical" title="Expected Centipawn Value Ranker">
             ⚔️ Practical Ranker
           </button>
-          <button class="mode-pill" id="btn-mode-compare">
+          <button class="mode-pill" id="btn-mode-compare" title="Human vs Heuristic Engine Comparison">
             ⚡ Head-to-Head
           </button>
         </div>
 
+        <!-- Predictions Dynamic List Stack -->
         <div class="predictions-stack" id="predictions-stack">
-          <!-- Dynamically populated predictions -->
-          <div style="text-align: center; color: var(--text-muted); padding: 2rem;">
+          <div class="empty-state-notice">
             Computing legal move probabilities...
           </div>
         </div>
       </div>
 
-      <!-- Review Summary Card (Active when reviewing game) -->
-      <div class="hud-panel hidden" id="review-summary-panel" style="border-color: rgba(56, 189, 248, 0.4);">
-        <div class="hud-header">
-          <span class="hud-title" style="color: var(--accent-cyan);">Psychological Report</span>
-          <button class="tool-btn btn-compact" id="btn-exit-review" style="font-size: 0.7rem; padding: 0.15rem 0.45rem;">Exit Review</button>
+      <!-- Compact Move History Ribbon -->
+      <div class="analysis-panel history-panel">
+        <div class="panel-header panel-header-compact">
+          <span class="panel-title-sm" id="history-header-title">Move Notation</span>
+          <button class="text-link-btn" id="btn-clear-history">Clear</button>
         </div>
-        <div id="review-summary-content"></div>
+        <div class="history-ribbon" id="history-terminal">
+          <span class="history-placeholder">Moves will appear here as played...</span>
+        </div>
       </div>
 
-      <!-- Game Notation Log -->
-      <div class="hud-panel">
-        <div class="hud-header">
-          <span class="hud-title" id="history-header-title">Game Notation</span>
-          <button class="tool-btn btn-compact" id="btn-clear-history">Clear History</button>
+      <!-- Psychological Game Review Card (Populated when reviewing) -->
+      <div class="analysis-panel hidden" id="review-summary-panel">
+        <div class="panel-header">
+          <span class="panel-title" style="color: var(--accent-cyan);">Psychological Report</span>
+          <button class="tool-btn btn-compact" id="btn-exit-review">Exit Review</button>
         </div>
-        <div class="history-terminal" id="history-terminal">
-          <span style="color: var(--text-muted);">Moves will appear here as played...</span>
-        </div>
+        <div id="review-summary-content"></div>
       </div>
 
     </section>
 
   </main>
 
-  <!-- PGN Review Modal Overlay -->
-  <div id="pgn-review-modal" class="game-over-modal hidden">
-    <div class="modal-card" style="max-width: 480px; text-align: left;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
-        <h3 class="modal-title" style="margin: 0; font-size: 1.2rem;">📋 Review Chess Game</h3>
-        <button id="btn-close-review" style="background: transparent; border: none; color: var(--text-muted); font-size: 1.25rem; cursor: pointer;">✕</button>
+  <!-- ========================================== -->
+  <!-- MODALS                                      -->
+  <!-- ========================================== -->
+
+  <!-- Rating Persona Tuner Modal -->
+  <div id="rating-modal" class="modal-overlay hidden">
+    <div class="modal-card modal-card-sm">
+      <div class="modal-header">
+        <h3 class="modal-title">🎯 Target Player Rating</h3>
+        <button class="modal-close-btn" id="btn-close-rating">✕</button>
       </div>
-      <p style="font-size: 0.8rem; color: var(--text-dim); margin-bottom: 0.85rem;">
-        Paste any PGN game to generate a move-by-move psychological report comparing player moves to 1500-Elo human expectations and Stockfish.
+      <p class="modal-desc">
+        Tune the neural model to predict moves played by humans at this rating level.
       </p>
-      <textarea id="pgn-textarea" class="fen-input-field" style="width: 100%; height: 110px; background: rgba(0,0,0,0.3); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 0.5rem; color: #fff; font-family: var(--font-mono); font-size: 0.78rem; resize: none; margin-bottom: 0.85rem;" placeholder="Paste standard PGN text here..."></textarea>
-      <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
+
+      <div class="rating-display-box">
+        <div class="rating-number" id="elo-display">1500</div>
+        <div class="persona-tag" id="persona-tag">Intermediate Club (1500)</div>
+      </div>
+
+      <!-- Quick Preset Buttons -->
+      <div class="rating-preset-grid">
+        <button class="preset-pill" data-elo="1100">1100 (Novice)</button>
+        <button class="preset-pill" data-elo="1300">1300 (Improver)</button>
+        <button class="preset-pill active" data-elo="1500">1500 (Club)</button>
+        <button class="preset-pill" data-elo="1700">1700 (Advanced)</button>
+        <button class="preset-pill" data-elo="1900">1900 (Expert)</button>
+      </div>
+
+      <!-- Fine Slider -->
+      <div class="slider-wrap">
+        <input type="range" min="1100" max="2000" step="25" value="1500" class="elo-slider" id="elo-slider">
+        <div class="slider-limits">
+          <span>1100</span>
+          <span>1500</span>
+          <span>2000</span>
+        </div>
+      </div>
+
+      <button class="tool-btn tool-btn-primary" id="btn-confirm-rating" style="width: 100%; margin-top: 1rem;">
+        Apply Rating
+      </button>
+    </div>
+  </div>
+
+  <!-- Share / Load FEN / PGN Modal -->
+  <div id="share-fen-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">📋 Position & Notation</h3>
+        <button class="modal-close-btn" id="btn-close-share">✕</button>
+      </div>
+
+      <div class="modal-section">
+        <label class="modal-label">Current FEN Position</label>
+        <div class="input-with-action">
+          <input type="text" id="share-fen-input" class="modal-input" readonly spellcheck="false">
+          <button class="tool-btn btn-compact" id="btn-copy-fen">Copy</button>
+        </div>
+      </div>
+
+      <div class="modal-section">
+        <label class="modal-label">Load Custom FEN</label>
+        <div class="input-with-action">
+          <input type="text" id="load-fen-input" class="modal-input" placeholder="Paste FEN string..." spellcheck="false">
+          <button class="tool-btn btn-compact tool-btn-primary" id="btn-load-fen">Load</button>
+        </div>
+      </div>
+
+      <div class="modal-section">
+        <label class="modal-label">PGN Game Moves</label>
+        <div class="input-with-action">
+          <input type="text" id="share-pgn-input" class="modal-input" readonly placeholder="No moves played yet">
+          <button class="tool-btn btn-compact" id="btn-copy-pgn">Copy PGN</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Opening Traps & Human Blunder Modal -->
+  <div id="traps-modal" class="modal-overlay hidden">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-header">
+        <h3 class="modal-title">🪤 Opening Traps & Blunder Heatmap</h3>
+        <button class="modal-close-btn" id="btn-close-traps">✕</button>
+      </div>
+      <p class="modal-desc">
+        Explore classic opening positions where 1400–1600 players frequently blunder. Tap any trap to load directly onto the board.
+      </p>
+      <div id="traps-list" class="traps-scroll-list">
+        <div class="empty-state-notice">Loading opening traps...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PGN Game Review Modal Overlay -->
+  <div id="pgn-review-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">🔍 Psychological Game Review</h3>
+        <button class="modal-close-btn" id="btn-close-review">✕</button>
+      </div>
+      <p class="modal-desc">
+        Paste any standard PGN game to generate a move-by-move psychological review comparing player decisions against 1500-Elo human expectations.
+      </p>
+      <textarea id="pgn-textarea" class="modal-textarea" placeholder="Paste PGN here (e.g. 1. e4 e5 2. Nf3 Nc6 ...)"></textarea>
+      <div class="modal-actions-right">
         <button class="tool-btn btn-compact" id="btn-load-sample-pgn">Load Sample</button>
         <button class="tool-btn tool-btn-primary btn-compact" id="btn-run-review">Start Review</button>
       </div>
     </div>
   </div>
 
-  <!-- Opening Traps & Human Blunder Modal Overlay -->
-  <div id="traps-modal" class="game-over-modal hidden">
-    <div class="modal-card" style="max-width: 540px; text-align: left; max-height: 80vh; display: flex; flex-direction: column;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-shrink: 0;">
-        <h3 class="modal-title" style="margin: 0; font-size: 1.2rem;">🪤 Opening Traps & Blunder Heatmap</h3>
-        <button id="btn-close-traps" style="background: transparent; border: none; color: var(--text-muted); font-size: 1.25rem; cursor: pointer;">✕</button>
-      </div>
-      <p style="font-size: 0.8rem; color: var(--text-dim); margin-bottom: 0.85rem; flex-shrink: 0;">
-        Explore classic opening positions where 1400–1600 players frequently fall into psychological traps. Click any trap to test on the board!
-      </p>
-      <div id="traps-list" style="overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 0.6rem; padding-right: 0.25rem;">
-        <div style="text-align: center; color: var(--text-muted); padding: 1.5rem;">Loading opening traps...</div>
-      </div>
-    </div>
-  </div>
-
   <!-- Game Over Modal Overlay -->
-  <div id="game-over-modal" class="game-over-modal hidden">
-    <div class="modal-card">
-      <div class="modal-icon" id="modal-icon">🏆</div>
+  <div id="game-over-modal" class="modal-overlay hidden">
+    <div class="modal-card modal-card-sm text-center">
+      <div class="modal-trophy-icon" id="modal-icon">🏆</div>
       <h3 class="modal-title" id="modal-title">Game Over</h3>
-      <p class="modal-message" id="modal-message">White wins by checkmate.</p>
-      <button class="tool-btn tool-btn-primary" id="btn-modal-rematch" style="width: 100%;">
+      <p class="modal-desc" id="modal-message">White wins by checkmate.</p>
+      <button class="tool-btn tool-btn-primary" id="btn-modal-rematch" style="width: 100%; margin-top: 0.75rem;">
         Play Again
       </button>
     </div>
